@@ -1,13 +1,13 @@
 # De Re Coquinaria
 
-A shared digital cookbook for two people, readable by anyone.
+A shared digital cookbook written by its Admins, readable by anyone.
 
 ## Language
 
 ### People
 
 **Admin**:
-One of the two people who can log in and write Recipes. Both have equal rights over every Recipe.
+A person invited to log in and write Recipes. There may be any number; all have equal rights over every Recipe.
 _Avoid_: User, Cook, author, owner
 
 **Visitor**:
@@ -17,7 +17,7 @@ _Avoid_: Guest, anonymous user
 ### Recipes
 
 **Recipe**:
-A dish written up with its ingredients and steps. Shared by both Admins; it records no author.
+A dish written up with its ingredients and steps. Shared by all Admins; it records no author.
 
 **Draft**:
 A Recipe saved but visible only to Admins.
