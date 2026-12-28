@@ -1,4 +1,6 @@
-import type { LogInResult, RecipeStore } from './recipe-store';
+import { recipeSlug } from './recipe-slug';
+import type { Recipe } from './recipe-source';
+import type { LogInResult, NewRecipe, RecipeStore, SaveResult } from './recipe-store';
 
 export interface AdminAccount {
   email: string;
@@ -9,6 +11,10 @@ export interface AdminAccount {
 export class InMemoryRecipeStore implements RecipeStore {
   private loggedIn = false;
   private readonly listeners = new Set<(loggedIn: boolean) => void>();
+
+  // Read by tests to see what ended up stored.
+  readonly recipes: Recipe[] = [];
+  private readonly tagNames = new Map<string, string>();
 
   constructor(private readonly accounts: readonly AdminAccount[] = []) {}
 
@@ -30,6 +36,24 @@ export class InMemoryRecipeStore implements RecipeStore {
   onSessionChange(listener: (loggedIn: boolean) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  async save(recipe: NewRecipe): Promise<SaveResult> {
+    if (!this.loggedIn) return { ok: false };
+
+    const base = recipeSlug(recipe.title);
+    let slug = base;
+    for (let n = 2; this.recipes.some((r) => r.slug === slug); n++) slug = `${base}-${n}`;
+
+    const tags = recipe.tags.map((tag) => {
+      const name = this.tagNames.get(tag.slug) ?? tag.name;
+      this.tagNames.set(tag.slug, name);
+      return { slug: tag.slug, name };
+    });
+
+    const now = new Date().toISOString();
+    this.recipes.push({ ...recipe, tags, slug, heroPath: null, archivedAt: null, createdAt: now, updatedAt: now });
+    return { ok: true, slug };
   }
 
   private setLoggedIn(loggedIn: boolean): void {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RecipeStore } from '../recipe-store';
+import type { NewRecipe, RecipeStore } from '../recipe-store';
 
 export interface StoreUnderTest {
   store: RecipeStore;
@@ -40,6 +40,39 @@ export function describeRecipeStoreSession(name: string, setUp: () => Promise<St
       const count = heard.length;
       await store.logIn(email, password);
       expect(heard).toHaveLength(count);
+    });
+  });
+}
+
+// Saving behaviour every RecipeStore must share. Titles are unique per run, as a database outlives a test.
+export function describeRecipeStoreSave(name: string, setUp: () => Promise<StoreUnderTest>) {
+  describe(`${name}: save`, () => {
+    const recipe = (title: string): NewRecipe => ({
+      title,
+      ingredients: ['x'],
+      steps: ['y'],
+      categories: ['dinner'],
+      tags: [],
+      prepMinutes: null,
+      cookMinutes: null,
+      servings: null,
+      notes: null,
+      status: 'published',
+    });
+
+    it('derives the Slug from the title, numbering collisions', async () => {
+      const { store, email, password } = await setUp();
+      await store.logIn(email, password);
+      const run = crypto.randomUUID().slice(0, 8);
+
+      for (const suffix of ['', '-2', '-3']) {
+        expect(await store.save(recipe(`Soup ${run}`))).toEqual({ ok: true, slug: `soup-${run}${suffix}` });
+      }
+    });
+
+    it('refuses to save when logged out', async () => {
+      const { store } = await setUp();
+      expect(await store.save(recipe('Nobody'))).toEqual({ ok: false });
     });
   });
 }

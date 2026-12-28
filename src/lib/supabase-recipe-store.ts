@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase-client';
-import type { LogInResult, RecipeStore } from './recipe-store';
+import { recipeSlug } from './recipe-slug';
+import type { LogInResult, NewRecipe, RecipeStore, SaveResult } from './recipe-store';
 
 // The session lives in the client's storage (localStorage in a browser), so it survives restarts.
 export class SupabaseRecipeStore implements RecipeStore {
@@ -31,5 +32,24 @@ export class SupabaseRecipeStore implements RecipeStore {
   onSessionChange(listener: (loggedIn: boolean) => void): () => void {
     const { data } = this.client.auth.onAuthStateChange((_event, session) => listener(session !== null));
     return () => data.subscription.unsubscribe();
+  }
+
+  async save(recipe: NewRecipe): Promise<SaveResult> {
+    const { data, error } = await this.client.rpc('save_recipe', {
+      recipe: {
+        slug: recipeSlug(recipe.title),
+        title: recipe.title,
+        ingredients: recipe.ingredients,
+        steps: recipe.steps,
+        categories: recipe.categories,
+        tags: recipe.tags,
+        prep_minutes: recipe.prepMinutes,
+        cook_minutes: recipe.cookMinutes,
+        servings: recipe.servings,
+        notes: recipe.notes,
+        status: recipe.status,
+      },
+    });
+    return error ? { ok: false } : { ok: true, slug: data as string };
   }
 }

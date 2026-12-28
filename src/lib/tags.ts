@@ -4,7 +4,11 @@ export type { TagWithName };
 
 // Canonicalises a Tag string for comparison and for its URL Slug.
 export function tagSlug(tag: string): string {
-  return tag.trim().toLowerCase();
+  // The Slug is a path segment: whitespace and characters an address cannot carry become hyphens.
+  return tag
+    .toLowerCase()
+    .replace(/[\s/\\?#%.]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }
 
 // The label shown for a Tag, derived from its canonical Slug (e.g. "make-ahead" -> "Make Ahead").

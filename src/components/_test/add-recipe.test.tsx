@@ -1,0 +1,142 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import AddRecipeButton from '../AddRecipeButton';
+import AddRecipeForm from '../AddRecipeForm';
+import { InMemoryRecipeStore } from '../../lib/in-memory-recipe-store';
+
+afterEach(cleanup);
+
+const NAMES = ['Drinks', 'Breakfast', 'Lunch', 'Dinner', 'Desserts', 'Snacks & sides'];
+const categories = NAMES.map((name) => ({ slug: name.split(' ')[0].toLowerCase(), name }));
+
+const account = { email: 'admin@example.test', password: 'correct horse' };
+const makeStore = () => new InMemoryRecipeStore([account]);
+
+async function adminStore() {
+  const store = makeStore();
+  await store.logIn(account.email, account.password);
+  return store;
+}
+
+const type = (label: RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const toggle = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+const publish = () => toggle('Publish');
+
+function fillRequired() {
+  type(/^Title/, 'Lemon Posset');
+  type(/^Ingredients/, '600 ml cream\n\n150 g sugar');
+  type(/^Steps/, 'Boil.\nChill.');
+  toggle('Desserts');
+}
+
+async function renderForm(store: InMemoryRecipeStore) {
+  render(<AddRecipeForm store={store} categories={categories} />);
+  await screen.findByRole('button', { name: 'Publish' });
+}
+
+describe('AddRecipeButton', () => {
+  it('appears for an Admin, linking to the Add form, and goes on log out', async () => {
+    const store = await adminStore();
+    render(<AddRecipeButton store={store} />);
+
+    const link = await screen.findByRole('link', { name: 'Add a Recipe' });
+    expect(link.getAttribute('href')).toMatch(/\/add\/$/);
+
+    await store.logOut();
+    await waitFor(() => expect(screen.queryByRole('link')).toBeNull());
+  });
+
+  it('is not shown to a Visitor', async () => {
+    const store = makeStore();
+    render(<AddRecipeButton store={store} />);
+    await store.isLoggedIn();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+});
+
+describe('AddRecipeForm', () => {
+  it('offers a Visitor no form', async () => {
+    render(<AddRecipeForm store={makeStore()} categories={categories} />);
+    await screen.findByRole('link', { name: 'Log in' });
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+  });
+
+  it('highlights toggled Categories', async () => {
+    await renderForm(await adminStore());
+    for (const name of NAMES) expect(pressed(name)).toBe('false');
+
+    toggle('Lunch');
+    expect(pressed('Lunch')).toBe('true');
+    expect(screen.getByRole('button', { name: 'Lunch' }).className).toContain('chip-on');
+
+    toggle('Lunch');
+    expect(pressed('Lunch')).toBe('false');
+  });
+
+  it('publishes the Recipe and says when Visitors will see it', async () => {
+    const store = await adminStore();
+    await renderForm(store);
+
+    fillRequired();
+    type(/^Tags/, 'Make Ahead, citrus');
+    type(/^Servings/, '4');
+    publish();
+
+    expect((await screen.findByRole('status')).textContent).toContain('after the next nightly build');
+    expect(store.recipes).toMatchObject([
+      {
+        slug: 'lemon-posset',
+        status: 'published',
+        ingredients: ['600 ml cream', '150 g sugar'],
+        steps: ['Boil.', 'Chill.'],
+        categories: ['desserts'],
+        tags: [{ slug: 'make-ahead', name: 'Make Ahead' }, { slug: 'citrus', name: 'citrus' }],
+        servings: 4,
+        prepMinutes: null,
+      },
+    ]);
+
+    toggle('Add another');
+    expect((screen.getByLabelText(/^Title/) as HTMLInputElement).value).toBe('');
+  });
+
+  it('names the missing fields and saves nothing', async () => {
+    const store = await adminStore();
+    await renderForm(store);
+
+    type(/^Title/, 'Half done');
+    publish();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Add at least one ingredient.');
+    expect(alert.textContent).toContain('Add at least one step.');
+    expect(alert.textContent).toContain('Pick at least one Category.');
+    expect(alert.textContent).not.toContain('title');
+    expect(store.recipes).toEqual([]);
+  });
+
+  it.each([
+    ['is refused', async () => ({ ok: false }) as const],
+    ['throws', async () => Promise.reject(new Error('offline'))],
+  ])('keeps the typed text when the save %s, and can retry', async (_case, failing) => {
+    const store = await adminStore();
+    const save = store.save.bind(store);
+    store.save = failing;
+    await renderForm(store);
+
+    fillRequired();
+    publish();
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not save.');
+    expect((screen.getByLabelText(/^Steps/) as HTMLTextAreaElement).value).toBe('Boil.\nChill.');
+    expect(pressed('Desserts')).toBe('true');
+
+    store.save = save;
+    publish();
+    await screen.findByRole('status');
+    expect(store.recipes).toHaveLength(1);
+  });
+});

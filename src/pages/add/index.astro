@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AddRecipeForm from '../../components/AddRecipeForm';
+import { getRecipeSource } from '../../lib/recipe-source-instance';
+
+// The Category set is closed, so the build-time list serves the form.
+const categories = (await getRecipeSource()).getCategoriesWithCounts().map(({ slug, name }) => ({ slug, name }));
+---
+
+<BaseLayout title="Add a Recipe · De Re Coquinaria" addButton={false}>
+  <div class="wrap add-recipe-page">
+    <h1>Add a Recipe</h1>
+    <AddRecipeForm categories={categories} client:load />
+  </div>
+</BaseLayout>

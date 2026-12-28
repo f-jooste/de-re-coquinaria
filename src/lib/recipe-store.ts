@@ -1,4 +1,15 @@
+import type { Recipe } from './recipe-source';
+
 export type LogInResult = 'ok' | 'wrong-credentials' | 'unavailable';
+
+// What an Admin supplies; the store assigns the Slug and timestamps.
+export type NewRecipe = Pick<
+  Recipe,
+  | 'title' | 'ingredients' | 'steps' | 'categories' | 'tags'
+  | 'prepMinutes' | 'cookMinutes' | 'servings' | 'notes' | 'status'
+>;
+
+export type SaveResult = { ok: true; slug: string } | { ok: false };
 
 // Everything an Admin does in the browser goes through this; UI code never calls Supabase directly.
 export interface RecipeStore {
@@ -8,4 +19,6 @@ export interface RecipeStore {
   isLoggedIn(): Promise<boolean>;
   // Calls back on every log in and log out; returns the unsubscribe function.
   onSessionChange(listener: (loggedIn: boolean) => void): () => void;
+  // Creates the Recipe with its Categories and Tags, all or nothing. An existing Tag keeps its name.
+  save(recipe: NewRecipe): Promise<SaveResult>;
 }
