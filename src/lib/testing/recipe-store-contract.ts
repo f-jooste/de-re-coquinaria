@@ -70,6 +70,17 @@ export function describeRecipeStoreSave(name: string, setUp: () => Promise<Store
       }
     });
 
+    it('reads back a saved Recipe by its Slug, Drafts included', async () => {
+      const { store, email, password } = await setUp();
+      await store.logIn(email, password);
+      const run = crypto.randomUUID().slice(0, 8);
+      const draft: NewRecipe = { ...recipe(`Stew ${run}`), status: 'draft', tags: [{ slug: `t-${run}`, name: `T ${run}` }] };
+      await store.save(draft);
+
+      expect(await store.getRecipeBySlug(`stew-${run}`)).toMatchObject({ ...draft, slug: `stew-${run}` });
+      expect(await store.getRecipeBySlug(`no-such-${run}`)).toBeNull();
+    });
+
     it('refuses to save when logged out', async () => {
       const { store } = await setUp();
       expect(await store.save(recipe('Nobody'))).toEqual({ ok: false });

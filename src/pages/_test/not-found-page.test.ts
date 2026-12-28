@@ -20,7 +20,7 @@ describe('Not-found page', () => {
   it('renders a genuine not-found message', async () => {
     const html = await renderNotFound();
     expect(html).toContain('404');
-    expect(html.toLowerCase()).toContain("we can't find that page");
+    expect(html.replaceAll('&#x27;', "'").toLowerCase()).toContain("we can't find that page");
   });
 
   it('offers a search box', async () => {

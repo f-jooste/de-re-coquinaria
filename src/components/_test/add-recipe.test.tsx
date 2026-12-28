@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import AddRecipeButton from '../AddRecipeButton';
 import AddRecipeForm from '../AddRecipeForm';
@@ -32,8 +32,8 @@ function fillRequired() {
   toggle('Desserts');
 }
 
-async function renderForm(store: InMemoryRecipeStore) {
-  render(<AddRecipeForm store={store} categories={categories} />);
+async function renderForm(store: InMemoryRecipeStore, navigate = vi.fn()) {
+  render(<AddRecipeForm store={store} categories={categories} navigate={navigate} />);
   await screen.findByRole('button', { name: 'Publish' });
 }
 
@@ -76,16 +76,17 @@ describe('AddRecipeForm', () => {
     expect(pressed('Lunch')).toBe('false');
   });
 
-  it('publishes the Recipe and says when Visitors will see it', async () => {
+  it('publishes the Recipe and opens its page', async () => {
     const store = await adminStore();
-    await renderForm(store);
+    const navigate = vi.fn();
+    await renderForm(store, navigate);
 
     fillRequired();
     type(/^Tags/, 'Make Ahead, citrus');
     type(/^Servings/, '4');
     publish();
 
-    expect((await screen.findByRole('status')).textContent).toContain('after the next nightly build');
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/\/recipes\/lemon-posset\/$/)));
     expect(store.recipes).toMatchObject([
       {
         slug: 'lemon-posset',
@@ -98,9 +99,6 @@ describe('AddRecipeForm', () => {
         prepMinutes: null,
       },
     ]);
-
-    toggle('Add another');
-    expect((screen.getByLabelText(/^Title/) as HTMLInputElement).value).toBe('');
   });
 
   it('names the missing fields and saves nothing', async () => {
@@ -125,18 +123,20 @@ describe('AddRecipeForm', () => {
     const store = await adminStore();
     const save = store.save.bind(store);
     store.save = failing;
-    await renderForm(store);
+    const navigate = vi.fn();
+    await renderForm(store, navigate);
 
     fillRequired();
     publish();
 
     expect((await screen.findByRole('alert')).textContent).toContain('Could not save.');
+    expect(navigate).not.toHaveBeenCalled();
     expect((screen.getByLabelText(/^Steps/) as HTMLTextAreaElement).value).toBe('Boil.\nChill.');
     expect(pressed('Desserts')).toBe('true');
 
     store.save = save;
     publish();
-    await screen.findByRole('status');
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
     expect(store.recipes).toHaveLength(1);
   });
 });

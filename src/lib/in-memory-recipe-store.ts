@@ -38,6 +38,11 @@ export class InMemoryRecipeStore implements RecipeStore {
     return () => this.listeners.delete(listener);
   }
 
+  async getRecipeBySlug(slug: string): Promise<Recipe | null> {
+    if (!this.loggedIn) return null;
+    return this.recipes.find((recipe) => recipe.slug === slug) ?? null;
+  }
+
   async save(recipe: NewRecipe): Promise<SaveResult> {
     if (!this.loggedIn) return { ok: false };
 

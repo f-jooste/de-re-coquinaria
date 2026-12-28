@@ -19,6 +19,8 @@ export interface RecipeStore {
   isLoggedIn(): Promise<boolean>;
   // Calls back on every log in and log out; returns the unsubscribe function.
   onSessionChange(listener: (loggedIn: boolean) => void): () => void;
+  // The Recipe as it stands, Draft or Archived included; null if there is none. Throws if it cannot be read.
+  getRecipeBySlug(slug: string): Promise<Recipe | null>;
   // Creates the Recipe with its Categories and Tags, all or nothing. An existing Tag keeps its name.
   save(recipe: NewRecipe): Promise<SaveResult>;
 }

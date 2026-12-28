@@ -12,7 +12,9 @@ async function renderRecipe(overrides: Parameters<typeof makeRecipe>[0] = {}) {
   const fixture = makeRecipe(overrides);
   const recipe = new InMemoryRecipeSource([fixture]).getRecipeBySlug(fixture.slug)!;
   const container = await createContainer();
-  const html = await container.renderToString(RecipePage, { props: { recipe } });
+  const page = await container.renderToString(RecipePage, { props: { recipe } });
+  // Drop the island wrapper: the props it serialises must not satisfy assertions about what is shown.
+  const html = page.replace(/<astro-island [^>]*>|<\/astro-island>|<!-- -->/g, '');
   return { html, recipe };
 }
 

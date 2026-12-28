@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase-client';
 import { recipeSlug } from './recipe-slug';
+import { RECIPE_COLUMNS, toRecipe, type RecipeRow } from './supabase-recipe-row';
+import type { Recipe } from './recipe-source';
 import type { LogInResult, NewRecipe, RecipeStore, SaveResult } from './recipe-store';
 
 // The session lives in the client's storage (localStorage in a browser), so it survives restarts.
@@ -32,6 +34,17 @@ export class SupabaseRecipeStore implements RecipeStore {
   onSessionChange(listener: (loggedIn: boolean) => void): () => void {
     const { data } = this.client.auth.onAuthStateChange((_event, session) => listener(session !== null));
     return () => data.subscription.unsubscribe();
+  }
+
+  async getRecipeBySlug(slug: string): Promise<Recipe | null> {
+    const { data, error } = await this.client
+      .from('recipes')
+      .select(RECIPE_COLUMNS)
+      .eq('slug', slug)
+      .maybeSingle()
+      .overrideTypes<RecipeRow, { merge: false }>();
+    if (error) throw new Error(`Supabase: failed to read Recipe: ${error.message}`);
+    return data ? toRecipe(data) : null;
   }
 
   async save(recipe: NewRecipe): Promise<SaveResult> {

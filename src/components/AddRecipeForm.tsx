@@ -10,16 +10,19 @@ import './AddRecipeForm.css';
 interface Props {
   categories: Pick<CategoryDefinition, 'slug' | 'name'>[];
   store?: RecipeStore;
+  navigate?: (url: string) => void;
 }
 
 type TextField = Exclude<keyof RecipeFormFields, 'categories'>;
 
-export default function AddRecipeForm({ categories, store = getRecipeStore() }: Props) {
+// Replaces the history entry, so Back from the new Recipe does not return to a spent form.
+const openPage = (url: string) => window.location.replace(url);
+
+export default function AddRecipeForm({ categories, store = getRecipeStore(), navigate = openPage }: Props) {
   const loggedIn = useLoggedIn(store);
   const [fields, setFields] = useState(emptyRecipeForm);
   const [problems, setProblems] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
-  const [savedTitle, setSavedTitle] = useState<string | null>(null);
 
   const bind = (name: TextField) => ({
     id: name,
@@ -45,13 +48,13 @@ export default function AddRecipeForm({ categories, store = getRecipeStore() }: 
     setProblems([]);
     setPending(true);
     const result = await store.save(parsed.recipe).catch(() => ({ ok: false }) as const);
-    setPending(false);
     if (!result.ok) {
+      setPending(false);
       setProblems(['Could not save. Your text is still here: check your connection and try again.']);
       return;
     }
-    setFields(emptyRecipeForm);
-    setSavedTitle(parsed.recipe.title);
+    // Still pending, so a second tap cannot save twice while the page loads.
+    navigate(withBase(`/recipes/${result.slug}/`));
   }
 
   // A failed save must not unmount the typed text, even if the session lapsed; hence only an untouched form is replaced.
@@ -61,17 +64,6 @@ export default function AddRecipeForm({ categories, store = getRecipeStore() }: 
       <p>
         <a href={withBase('/login/')}>Log in</a> to add a Recipe.
       </p>
-    );
-  }
-
-  if (savedTitle !== null) {
-    return (
-      <div className="add-recipe-saved">
-        <p role="status">{`“${savedTitle}” is published. It will appear on the site after the next nightly build.`}</p>
-        <button type="button" className="btn btn-secondary" onClick={() => setSavedTitle(null)}>
-          Add another
-        </button>
-      </div>
     );
   }
 
