@@ -1,0 +1,2 @@
+.login-page { max-width: 440px; padding-top: 48px; padding-bottom: 64px; display: flex; flex-direction: column; gap: 24px }
+.login-form { display: flex; flex-direction: column; gap: 18px }

@@ -1,0 +1,11 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import LoginForm from '../../components/LoginForm';
+---
+
+<BaseLayout title="Log in · De Re Coquinaria">
+  <div class="wrap login-page">
+    <h1>Log in</h1>
+    <LoginForm client:load />
+  </div>
+</BaseLayout>

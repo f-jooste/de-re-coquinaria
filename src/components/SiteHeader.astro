@@ -1,5 +1,6 @@
 ---
 import { withBase } from '../lib/base-path';
+import HeaderAuth from './HeaderAuth';
 ---
 
 <header class="site-header">
@@ -11,6 +12,7 @@ import { withBase } from '../lib/base-path';
     <nav aria-label="Main" class="site-nav">
       <a class="btn btn-ghost" href={withBase('/recipes/')}>All recipes</a>
       <a class="btn btn-ghost" href={`${withBase('/')}#categories`}>Categories</a>
+      <HeaderAuth client:load />
     </nav>
   </div>
 </header>
@@ -36,6 +38,6 @@ import { withBase } from '../lib/base-path';
 
   /* Below ~550px the logo and nav have no shrink room left; wrap the nav onto its own row rather than overflowing. */
   @media (max-width: 600px) {
-    .site-header-row { flex-wrap: wrap; row-gap: 8px; padding: 12px 0 }
+    .site-header-row { flex-wrap: wrap; row-gap: 8px; padding-block: 12px }
   }
 </style>

@@ -1,9 +1,9 @@
-import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
 import SiteHeader from '../SiteHeader.astro';
+import { createContainer } from '../../lib/testing/astro-container';
 
 async function renderHeader() {
-  const container = await AstroContainer.create();
+  const container = await createContainer();
   return container.renderToString(SiteHeader);
 }
 
@@ -19,10 +19,10 @@ describe('SiteHeader', () => {
     expect(html).toMatch(/href="[^"]*\/#categories"[^>]*>Categories<\/a>/);
   });
 
-  it('shows no sign-in, add or edit control', async () => {
+  it('offers a Visitor "Log in" and no add, edit or log out control', async () => {
     const html = await renderHeader();
+    expect(html).toMatch(/href="[^"]*\/login\/"[^>]*>\s*Log in\s*<\/a>/);
     const lower = html.toLowerCase();
-    expect(lower).not.toContain('sign in');
     expect(lower).not.toContain('add recipe');
     expect(lower).not.toContain('log out');
   });
