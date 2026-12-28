@@ -1,11 +1,3 @@
-# Agent scratch space
-.scratch/
-
-# Local-only docs, not published
-docs/
-AGENTS.md
-CONTEXT.md
-
 # Dependencies
 node_modules/
 .pnpm-store/
