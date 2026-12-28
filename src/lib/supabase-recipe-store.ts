@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from './supabase-client';
+import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import { RECIPE_COLUMNS, toRecipe, type RecipeRow } from './supabase-recipe-row';
 import type { Recipe } from './recipe-source';
@@ -45,6 +46,16 @@ export class SupabaseRecipeStore implements RecipeStore {
       .overrideTypes<RecipeRow, { merge: false }>();
     if (error) throw new Error(`Supabase: failed to read Recipe: ${error.message}`);
     return data ? toRecipe(data) : null;
+  }
+
+  async getAllRecipes(): Promise<Recipe[]> {
+    const { data, error } = await this.client
+      .from('recipes')
+      .select(RECIPE_COLUMNS)
+      .is('archived_at', null)
+      .overrideTypes<RecipeRow[], { merge: false }>();
+    if (error) throw new Error(`Supabase: failed to read Recipes: ${error.message}`);
+    return sortNewestFirst(data.map(toRecipe));
   }
 
   async save(recipe: NewRecipe): Promise<SaveResult> {

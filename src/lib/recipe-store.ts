@@ -21,6 +21,8 @@ export interface RecipeStore {
   onSessionChange(listener: (loggedIn: boolean) => void): () => void;
   // The Recipe as it stands, Draft or Archived included; null if there is none. Throws if it cannot be read.
   getRecipeBySlug(slug: string): Promise<Recipe | null>;
+  // For a logged-in Admin: every Recipe not Archived, Drafts included, newest first. Throws if they cannot be read.
+  getAllRecipes(): Promise<Recipe[]>;
   // Creates the Recipe with its Categories and Tags, all or nothing. An existing Tag keeps its name.
   save(recipe: NewRecipe): Promise<SaveResult>;
 }

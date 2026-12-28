@@ -31,9 +31,11 @@ describe('LiveRecipe, on a built Recipe page', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Miso trout' });
     expect(document.title).toBe('Miso trout · De Re Coquinaria');
+    expect(screen.queryByText('Draft')).not.toBeNull();
 
     await act(() => store.logOut());
     expect(heading()).toBe('Miso salmon');
+    expect(screen.queryByText('Draft')).toBeNull();
   });
 
   it('leaves a Visitor the built page, without reading the store', async () => {
@@ -74,6 +76,7 @@ describe('LiveNotFound, on an unbuilt address', () => {
   it('shows an Admin the Recipe at that address', async () => {
     await renderAt(withBase('/recipes/miso-salmon/'), await makeStore());
     expect(heading()).toBe('Miso trout');
+    expect(screen.queryByText('Draft')).not.toBeNull();
     expect(document.title).toBe('Miso trout · De Re Coquinaria');
   });
 

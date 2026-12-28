@@ -1,3 +1,4 @@
+import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import type { Recipe } from './recipe-source';
 import type { LogInResult, NewRecipe, RecipeStore, SaveResult } from './recipe-store';
@@ -41,6 +42,11 @@ export class InMemoryRecipeStore implements RecipeStore {
   async getRecipeBySlug(slug: string): Promise<Recipe | null> {
     if (!this.loggedIn) return null;
     return this.recipes.find((recipe) => recipe.slug === slug) ?? null;
+  }
+
+  async getAllRecipes(): Promise<Recipe[]> {
+    if (!this.loggedIn) return [];
+    return sortNewestFirst(this.recipes.filter((recipe) => recipe.archivedAt === null));
   }
 
   async save(recipe: NewRecipe): Promise<SaveResult> {

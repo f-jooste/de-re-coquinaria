@@ -2,7 +2,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { withBase } from '../lib/base-path';
 import { emptyRecipeForm, parseRecipeForm, type RecipeFormFields } from '../lib/recipe-form';
 import type { CategoryDefinition } from '../lib/recipe-source';
-import type { RecipeStore } from '../lib/recipe-store';
+import type { NewRecipe, RecipeStore } from '../lib/recipe-store';
 import { getRecipeStore } from '../lib/recipe-store-instance';
 import { useLoggedIn } from './use-logged-in';
 import './AddRecipeForm.css';
@@ -38,9 +38,8 @@ export default function AddRecipeForm({ categories, store = getRecipeStore(), na
     }));
   }
 
-  async function handleSubmit(event: SyntheticEvent) {
-    event.preventDefault();
-    const parsed = parseRecipeForm(fields);
+  async function save(status: NewRecipe['status']) {
+    const parsed = parseRecipeForm(fields, status);
     if (!parsed.ok) {
       setProblems(parsed.problems);
       return;
@@ -55,6 +54,11 @@ export default function AddRecipeForm({ categories, store = getRecipeStore(), na
     }
     // Still pending, so a second tap cannot save twice while the page loads.
     navigate(withBase(`/recipes/${result.slug}/`));
+  }
+
+  function handleSubmit(event: SyntheticEvent) {
+    event.preventDefault();
+    void save('published');
   }
 
   // A failed save must not unmount the typed text, even if the session lapsed; hence only an untouched form is replaced.
@@ -123,9 +127,14 @@ export default function AddRecipeForm({ categories, store = getRecipeStore(), na
           {problems.map((problem) => <p key={problem}>{problem}</p>)}
         </div>
       )}
-      <button type="submit" className="btn btn-primary" disabled={pending}>
-        Publish
-      </button>
+      <div className="add-recipe-actions">
+        <button type="submit" className="btn btn-primary" disabled={pending}>
+          Publish
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => void save('draft')}>
+          Save draft
+        </button>
+      </div>
     </form>
   );
 }

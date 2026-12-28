@@ -10,7 +10,7 @@ const filled: RecipeFormFields = {
 };
 
 const parsed = (over: Partial<RecipeFormFields> = {}) => {
-  const result = parseRecipeForm({ ...filled, ...over });
+  const result = parseRecipeForm({ ...filled, ...over }, 'published');
   if (!result.ok) throw new Error(result.problems.join(', '));
   return result.recipe;
 };
@@ -41,21 +41,21 @@ describe('parseRecipeForm', () => {
   });
 
   it('names every missing required field', () => {
-    expect(parseRecipeForm({ ...emptyRecipeForm, title: ' ', ingredients: '\n \n' })).toEqual({
+    expect(parseRecipeForm({ ...emptyRecipeForm, title: ' ', ingredients: '\n \n' }, 'published')).toEqual({
       ok: false,
       problems: ['Add a title.', 'Add at least one ingredient.', 'Add at least one step.', 'Pick at least one Category.'],
     });
   });
 
   it('does not count a sub-heading as an ingredient', () => {
-    expect(parseRecipeForm({ ...filled, ingredients: 'For the sauce:' })).toEqual({
+    expect(parseRecipeForm({ ...filled, ingredients: 'For the sauce:' }, 'published')).toEqual({
       ok: false,
       problems: ['Add at least one ingredient.'],
     });
   });
 
   it('names numbers that are not whole or are out of range', () => {
-    expect(parseRecipeForm({ ...filled, prepMinutes: '1.5', cookMinutes: '40000', servings: '0' })).toEqual({
+    expect(parseRecipeForm({ ...filled, prepMinutes: '1.5', cookMinutes: '40000', servings: '0' }, 'published')).toEqual({
       ok: false,
       problems: [
         'Prep time must be a whole number of minutes.',

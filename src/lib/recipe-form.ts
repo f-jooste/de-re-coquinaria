@@ -44,7 +44,7 @@ function parseTags(text: string): TagWithName[] {
   return [...tags].map(([slug, name]) => ({ slug, name }));
 }
 
-export function parseRecipeForm(fields: RecipeFormFields): ParsedRecipeForm {
+export function parseRecipeForm(fields: RecipeFormFields, status: NewRecipe['status']): ParsedRecipeForm {
   const title = fields.title.trim();
   const ingredients = lines(fields.ingredients);
   const steps = lines(fields.steps);
@@ -81,7 +81,7 @@ export function parseRecipeForm(fields: RecipeFormFields): ParsedRecipeForm {
       cookMinutes,
       servings,
       notes: fields.notes.trim() || null,
-      status: 'published',
+      status,
     },
   };
 }

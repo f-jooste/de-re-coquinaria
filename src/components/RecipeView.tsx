@@ -1,3 +1,4 @@
+import DraftBadge from './DraftBadge';
 import { categoryDisplayName } from '../lib/category-display-name';
 import { withBase } from '../lib/base-path';
 import { placeholderTile } from '../lib/placeholder-tile';
@@ -32,6 +33,7 @@ export default function RecipeView({ recipe }: Props) {
               {' / '}{recipe.title}
             </nav>
             <h1 className="recipe-title">{recipe.title}</h1>
+            {recipe.status === 'draft' && <DraftBadge />}
 
             {hasTimesOrServings && (
               <div className="recipe-meta">

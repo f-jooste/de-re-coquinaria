@@ -2,3 +2,4 @@
 .add-recipe-form { display: flex; flex-direction: column; gap: 20px }
 .add-recipe-categories { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px }
 .add-recipe-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end }
+.add-recipe-actions { display: flex; flex-wrap: wrap; gap: 12px }

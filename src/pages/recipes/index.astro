@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import AllRecipesView from '../../components/AllRecipesView';
+import LiveAllRecipes from '../../components/LiveAllRecipes';
 import { getRecipeSource } from '../../lib/recipe-source-instance';
 import type { Recipe } from '../../lib/recipe-source';
 
@@ -13,5 +13,5 @@ recipes ??= (await getRecipeSource()).getAllRecipes();
 ---
 
 <BaseLayout title="All recipes · De Re Coquinaria">
-  <AllRecipesView recipes={recipes} />
+  <LiveAllRecipes recipes={recipes} client:load />
 </BaseLayout>

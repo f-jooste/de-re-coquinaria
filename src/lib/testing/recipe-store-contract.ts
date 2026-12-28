@@ -81,6 +81,22 @@ export function describeRecipeStoreSave(name: string, setUp: () => Promise<Store
       expect(await store.getRecipeBySlug(`no-such-${run}`)).toBeNull();
     });
 
+    it('lists every Recipe newest first, Drafts included', async () => {
+      const { store, email, password } = await setUp();
+      await store.logIn(email, password);
+      const run = crypto.randomUUID().slice(0, 8);
+      await store.save({ ...recipe(`Older ${run}`), status: 'draft' });
+      // Creation timestamps order the list, so keep them apart.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await store.save(recipe(`Newer ${run}`));
+
+      const mine = (await store.getAllRecipes()).filter((r) => r.slug.endsWith(run));
+      expect(mine.map((r) => [r.slug, r.status])).toEqual([
+        [`newer-${run}`, 'published'],
+        [`older-${run}`, 'draft'],
+      ]);
+    });
+
     it('refuses to save when logged out', async () => {
       const { store } = await setUp();
       expect(await store.save(recipe('Nobody'))).toEqual({ ok: false });

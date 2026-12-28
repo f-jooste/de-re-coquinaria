@@ -1,3 +1,4 @@
+import DraftBadge from './DraftBadge';
 import { withBase } from '../lib/base-path';
 import { placeholderTile } from '../lib/placeholder-tile';
 import { recipeMetaLine } from '../lib/recipe-meta';
@@ -22,6 +23,7 @@ export default function RecipeCard({ recipe, showCategories = false }: Props) {
       <div className="card-photo" style={{ background: tile.bg, color: tile.fg }}>{tile.initial}</div>
       <div className="card-body">
         <div className="card-title">{recipe.title}</div>
+        {recipe.status === 'draft' && <DraftBadge />}
         {categoryNames && <div className="hint">{categoryNames}</div>}
         {meta && <div className="hint">{meta}</div>}
         {recipe.tags.length > 0 && (

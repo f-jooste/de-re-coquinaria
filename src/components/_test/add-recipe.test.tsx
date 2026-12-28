@@ -139,4 +139,27 @@ describe('AddRecipeForm', () => {
     await waitFor(() => expect(navigate).toHaveBeenCalled());
     expect(store.recipes).toHaveLength(1);
   });
+
+  it('saves a Draft and opens its page', async () => {
+    const store = await adminStore();
+    const navigate = vi.fn();
+    await renderForm(store, navigate);
+
+    fillRequired();
+    toggle('Save draft');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/\/recipes\/lemon-posset\/$/)));
+    expect(store.recipes).toMatchObject([{ slug: 'lemon-posset', status: 'draft' }]);
+  });
+
+  it('asks a Draft for the same required fields as Publish', async () => {
+    const store = await adminStore();
+    await renderForm(store);
+
+    toggle('Save draft');
+
+    const alert = await screen.findByRole('alert');
+    for (const problem of ['title', 'ingredient', 'step', 'Category']) expect(alert.textContent).toContain(problem);
+    expect(store.recipes).toEqual([]);
+  });
 });
