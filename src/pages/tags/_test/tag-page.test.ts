@@ -1,5 +1,5 @@
-import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
+import { createContainer } from '../../../lib/testing/astro-container';
 import TagPage from '../[slug].astro';
 import { makeRecipe } from '../../../lib/testing/recipe-fixture';
 import { InMemoryRecipeSource } from '../../../lib/in-memory-recipe-source';
@@ -11,7 +11,7 @@ import { buildTagRoutes } from '../../../lib/tag-routes';
 async function renderTag(overridesList: Parameters<typeof makeRecipe>[0][], tagSlug: string) {
   const source = new InMemoryRecipeSource(overridesList.map((overrides) => makeRecipe(overrides)));
   const route = buildTagRoutes(source).find((r) => r.params.slug === tagSlug)!;
-  const container = await AstroContainer.create();
+  const container = await createContainer();
   const html = await container.renderToString(TagPage, { props: route.props });
   return html;
 }

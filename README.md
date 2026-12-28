@@ -31,7 +31,7 @@ No load-time figure to publish yet since this is only six recipes with no Hero P
 
 ```
 src/
-├── components/     Astro components, plus the SearchIsland React island
+├── components/     Astro and React components (SearchIsland is the only island)
 ├── data/recipes/   one JSON file per Recipe
 ├── layouts/        BaseLayout
 ├── lib/            RecipeSource, routing, filtering, search, validation

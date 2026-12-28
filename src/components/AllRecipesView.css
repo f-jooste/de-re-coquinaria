@@ -1,0 +1,6 @@
+/* Doubled class outranks `.wrap`'s padding. */
+.wrap.all-recipes-page { padding: 64px 0 }
+.all-recipes-page { display: flex; flex-direction: column; gap: 24px }
+.all-recipes-header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap }
+.all-recipes-title { font-size: 44px }
+.all-recipes-empty { padding: 48px 0 }

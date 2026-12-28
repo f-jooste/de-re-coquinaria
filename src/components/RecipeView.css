@@ -1,0 +1,32 @@
+/* Doubled classes outrank the `.wrap` and `.sec-label` rules they override. */
+.wrap.recipe-page { padding: 64px 0 }
+.recipe-body { display: flex; flex-direction: column; gap: 32px }
+.recipe-header { display: flex; flex-direction: column; gap: 20px; min-width: 0 }
+.recipe-title { font-size: 52px; line-height: 1.08 }
+.recipe-meta { display: flex; gap: 28px; flex-wrap: wrap; align-items: center }
+.recipe-taxonomy { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.recipe-taxonomy-label { margin-right: 4px }
+.recipe-taxonomy-label-tags { margin: 0 4px 0 12px }
+.recipe-photo {
+  align-self: start;
+  border-radius: 24px;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Young Serif', Georgia, serif;
+  font-size: 140px;
+}
+.recipe-section-title { font-size: 30px; margin-bottom: 20px }
+.recipe-notes {
+  background: var(--color-notes-bg);
+  border-radius: 20px;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 760px;
+}
+.sec-label.recipe-notes-label { color: var(--color-notes-ink) }
+.recipe-notes-text { font-size: 18px }

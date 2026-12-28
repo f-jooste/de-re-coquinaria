@@ -1,5 +1,5 @@
-import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
+import { createContainer } from '../../../lib/testing/astro-container';
 import RecipePage from '../[slug].astro';
 import { makeRecipe } from '../../../lib/testing/recipe-fixture';
 import { placeholderTile } from '../../../lib/placeholder-tile';
@@ -11,7 +11,7 @@ import { InMemoryRecipeSource } from '../../../lib/in-memory-recipe-source';
 async function renderRecipe(overrides: Parameters<typeof makeRecipe>[0] = {}) {
   const fixture = makeRecipe(overrides);
   const recipe = new InMemoryRecipeSource([fixture]).getRecipeBySlug(fixture.slug)!;
-  const container = await AstroContainer.create();
+  const container = await createContainer();
   const html = await container.renderToString(RecipePage, { props: { recipe } });
   return { html, recipe };
 }
@@ -88,7 +88,7 @@ describe('Recipe page', () => {
   it('renders the initial-letter placeholder tile, coloured from a hash of the title', async () => {
     const { html, recipe } = await renderRecipe({ title: 'Miso salmon' });
     const tile = placeholderTile(recipe.title);
-    expect(html).toContain(`background: ${tile.bg}`);
+    expect(html).toContain(`background:${tile.bg}`);
     expect(html).toContain('>M<');
   });
 

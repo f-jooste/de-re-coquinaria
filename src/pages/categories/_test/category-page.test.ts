@@ -1,5 +1,5 @@
-import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
+import { createContainer } from '../../../lib/testing/astro-container';
 import CategoryPage from '../[slug].astro';
 import { makeRecipe, makeCategories } from '../../../lib/testing/recipe-fixture';
 import { InMemoryRecipeSource } from '../../../lib/in-memory-recipe-source';
@@ -15,7 +15,7 @@ async function renderCategory(overridesList: Parameters<typeof makeRecipe>[0][],
   );
   const category = source.getCategoriesWithCounts().find((c) => c.slug === categorySlug)!;
   const recipes = source.getRecipesByCategory(categorySlug);
-  const container = await AstroContainer.create();
+  const container = await createContainer();
   const html = await container.renderToString(CategoryPage, { props: { category, recipes } });
   return html;
 }
