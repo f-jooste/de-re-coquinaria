@@ -55,7 +55,7 @@ describe('SetPasswordForm', () => {
 
   it('logs no one in just by being opened', async () => {
     const { store } = open();
-    await waitFor(() => expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Save password' }) as HTMLButtonElement).disabled).toBe(false));
     expect(await store.isLoggedIn()).toBe(false);
   });
 
@@ -151,5 +151,24 @@ describe('SetPasswordForm', () => {
     await save(NEW);
 
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  });
+});
+
+describe('SetPasswordForm: revealing a password', () => {
+  it('reveals and hides each field on its own, without saving', async () => {
+    const { onSaved } = open();
+    const type = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).type;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show new password' }));
+    expect(type('New password')).toBe('text');
+    expect(type('Repeat new password')).toBe('password');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show repeat new password' }));
+    expect(type('Repeat new password')).toBe('text');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide new password' }));
+    expect(type('New password')).toBe('password');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onSaved).not.toHaveBeenCalled();
   });
 });

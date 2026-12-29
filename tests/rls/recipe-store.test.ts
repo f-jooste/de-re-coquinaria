@@ -81,6 +81,14 @@ describe('SupabaseRecipeStore: emailed links', () => {
   });
 });
 
+// An unknown address only: a known one needs the mail catcher to send to.
+describe('SupabaseRecipeStore: requesting a password reset', () => {
+  it('answers "sent" for an address with no account', async () => {
+    const store = storeOn(memoryStorage());
+    expect(await store.requestPasswordReset(`nobody-${crypto.randomUUID()}@example.test`)).toBe('sent');
+  });
+});
+
 describe('SupabaseRecipeStore: device session', () => {
   it('is still logged in after a restart on the same device', async () => {
     const { email, password } = await createAdmin();

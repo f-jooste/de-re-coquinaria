@@ -102,3 +102,97 @@ describe('LoginForm', () => {
     expect(screen.queryByLabelText('Password')).toBeNull();
   });
 });
+
+describe('LoginForm: forgot password', () => {
+  const SENT = 'If that email has an account, a reset link is on its way';
+  const forgot = () => screen.getByRole('button', { name: 'Forgot password?' }) as HTMLButtonElement;
+  const emailInput = () => screen.getByLabelText('Email') as HTMLInputElement;
+
+  // Renders the form, types the email and taps "Forgot password?".
+  async function requestReset(store: InMemoryRecipeStore, email: string) {
+    render(<LoginForm store={store} />);
+    await waitFor(() => expect(forgot().disabled).toBe(false));
+    fireEvent.change(emailInput(), { target: { value: email } });
+    fireEvent.click(forgot());
+  }
+
+  it('sits below the password field and does not submit the login form', async () => {
+    const store = makeStore();
+    const logIn = vi.spyOn(store, 'logIn');
+    await requestReset(store, EMAIL);
+
+    await screen.findByText(SENT);
+    expect(logIn).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Password').compareDocumentPosition(forgot())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('asks for the email first, sending nothing', async () => {
+    const store = makeStore();
+    await requestReset(store, '');
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Enter your email first');
+    expect(store.resetRequests).toEqual([]);
+  });
+
+  it('sends nothing for a malformed email', async () => {
+    const store = makeStore();
+    await requestReset(store, 'admin');
+
+    expect(store.resetRequests).toEqual([]);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it.each([EMAIL, 'stranger@example.test'])('gives the same answer for %s', async (email) => {
+    const store = makeStore();
+    await requestReset(store, email);
+
+    expect((await screen.findByRole('status')).textContent).toBe(SENT);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(store.resetRequests).toEqual([email]);
+  });
+
+  it('explains when there is no connection, keeping the typed email', async () => {
+    const store = makeStore();
+    store.requestPasswordReset = async () => 'unavailable';
+    await requestReset(store, EMAIL);
+
+    expect((await screen.findByRole('alert')).textContent)
+      .toBe('Could not send the link. Check your connection and try again.');
+    expect(emailInput().value).toBe(EMAIL);
+    expect(forgot().disabled).toBe(false);
+  });
+
+  it('cannot be tapped again while the request is in progress', async () => {
+    const store = makeStore();
+    let answer = (_: 'sent') => {};
+    const request = vi.fn(() => new Promise<'sent'>((resolve) => { answer = resolve; }));
+    store.requestPasswordReset = request;
+    await requestReset(store, EMAIL);
+
+    expect(forgot().disabled).toBe(true);
+    fireEvent.click(forgot());
+    expect(request).toHaveBeenCalledTimes(1);
+
+    answer('sent');
+    await screen.findByText(SENT);
+    expect(forgot().disabled).toBe(false);
+  });
+});
+
+describe('LoginForm: revealing the password', () => {
+  it('shows and hides what was typed, without logging in', async () => {
+    const store = makeStore();
+    const logIn = vi.spyOn(store, 'logIn');
+    render(<LoginForm store={store} />);
+    const input = screen.getByLabelText('Password') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: PASSWORD } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(input.type).toBe('text');
+    expect(input.value).toBe(PASSWORD);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(input.type).toBe('password');
+    expect(logIn).not.toHaveBeenCalled();
+  });
+});

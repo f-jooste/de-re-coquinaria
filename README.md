@@ -24,6 +24,7 @@ Admin does in the browser goes through `RecipeStore` (`src/lib/recipe-store.ts`)
 ## Admin features
 
 - Log in and out with email and password
+- Request a password reset from the login page
 - Set a password from an invitation or reset email (`/set-password/`)
 - Add and edit Recipes, saved as Draft or Published
 - Archive, restore and delete forever
@@ -33,13 +34,13 @@ Admin does in the browser goes through `RecipeStore` (`src/lib/recipe-store.ts`)
 Visitors see changes after the next build, as do the home, Category and Tag pages and search. Why:
 [ADR 0005](docs/adr/0005-live-view-over-rebuild-on-save.md).
 
-Not built yet: Hero Photo upload, requesting a password reset (#13), and switching on invitation emails on the live site (#14).
+Not built yet: Hero Photo upload, and switching on invitation emails on the live site (#14).
 
 ## Supabase
 
 The URL and publishable key are committed in `src/lib/supabase-client.ts`; row-level security is
 what protects the data. Every account is an Admin, so signups must stay disabled on
-the hosted project. Admin accounts are created, and passwords reset, in the Supabase dashboard. Email texts are in
+the hosted project. Admin accounts are created in the Supabase dashboard. Email texts are in
 `supabase/templates/` and are copied into the dashboard by hand, with sender name "De Re Coquinaria". Schema changes are in `supabase/migrations/` and must be applied to the
 hosted project by hand.
 

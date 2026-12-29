@@ -4,7 +4,9 @@ import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import { RECIPE_COLUMNS, toRecipe, type RecipeRow } from './supabase-recipe-row';
 import type { Recipe } from './recipe-source';
-import type { EmailLink, LogInResult, NewRecipe, RecipeStore, SaveResult, SetPasswordResult } from './recipe-store';
+import type {
+  EmailLink, LogInResult, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
+} from './recipe-store';
 
 // The session lives in the client's storage (localStorage in a browser), so it survives restarts.
 export class SupabaseRecipeStore implements RecipeStore {
@@ -16,6 +18,17 @@ export class SupabaseRecipeStore implements RecipeStore {
     private readonly client: SupabaseClient = supabase,
     private readonly newLinkClient: () => SupabaseClient = createLinkClient,
   ) {}
+
+  // The link's address is in the email template, so no redirect is passed.
+  async requestPasswordReset(email: string): Promise<RequestPasswordResetResult> {
+    try {
+      const { error } = await this.client.auth.resetPasswordForEmail(email);
+      // Only an address with an account can reach the email limit, so it must read as 'sent'.
+      return !error || error.code === 'over_email_send_rate_limit' ? 'sent' : 'unavailable';
+    } catch {
+      return 'unavailable';
+    }
+  }
 
   async setPassword({ tokenHash, type }: EmailLink, password: string): Promise<SetPasswordResult> {
     try {

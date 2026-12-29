@@ -2,7 +2,9 @@ import { meetsPasswordRules } from './password-rules';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import type { Recipe, TagWithName } from './recipe-source';
-import type { EmailLink, LogInResult, NewRecipe, RecipeStore, SaveResult, SetPasswordResult } from './recipe-store';
+import type {
+  EmailLink, LogInResult, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
+} from './recipe-store';
 
 export interface AdminAccount {
   email: string;
@@ -16,6 +18,7 @@ export class InMemoryRecipeStore implements RecipeStore {
 
   // Read by tests to see what ended up stored.
   readonly recipes: Recipe[] = [];
+  readonly resetRequests: string[] = [];
   private readonly tagNames = new Map<string, string>();
 
   private readonly accounts: AdminAccount[];
@@ -33,6 +36,11 @@ export class InMemoryRecipeStore implements RecipeStore {
     const tokenHash = crypto.randomUUID();
     this.links.set(tokenHash, { email, type });
     return { tokenHash, type };
+  }
+
+  async requestPasswordReset(email: string): Promise<RequestPasswordResetResult> {
+    this.resetRequests.push(email);
+    return 'sent';
   }
 
   async setPassword({ tokenHash, type }: EmailLink, password: string): Promise<SetPasswordResult> {
