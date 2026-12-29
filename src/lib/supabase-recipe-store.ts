@@ -66,6 +66,48 @@ export class SupabaseRecipeStore implements RecipeStore {
     return this.write('update_recipe', { target_slug: slug, recipe: toPayload(recipe) });
   }
 
+  async getArchivedRecipes(): Promise<Recipe[]> {
+    const { data, error } = await this.client
+      .from('recipes')
+      .select(RECIPE_COLUMNS)
+      .not('archived_at', 'is', null)
+      .overrideTypes<RecipeRow[], { merge: false }>();
+    if (error) throw new Error(`Supabase: failed to read Archived Recipes: ${error.message}`);
+    return sortNewestFirst(data.map(toRecipe));
+  }
+
+  // Row-level security lets an anonymous update or delete match no rows, so count what changed.
+  async archive(slug: string): Promise<boolean> {
+    const { data, error } = await this.client
+      .from('recipes')
+      .update({ archived_at: new Date().toISOString() })
+      .eq('slug', slug)
+      .is('archived_at', null)
+      .select('slug');
+    return !error && data.length > 0;
+  }
+
+  async restore(slug: string): Promise<boolean> {
+    const { data, error } = await this.client
+      .from('recipes')
+      .update({ archived_at: null })
+      .eq('slug', slug)
+      .not('archived_at', 'is', null)
+      .select('slug');
+    return !error && data.length > 0;
+  }
+
+  // Categories and Tag links go with it, by cascade.
+  async deleteForever(slug: string): Promise<boolean> {
+    const { data, error } = await this.client
+      .from('recipes')
+      .delete()
+      .eq('slug', slug)
+      .not('archived_at', 'is', null)
+      .select('slug');
+    return !error && data.length > 0;
+  }
+
   // Both database functions answer with the Recipe's Slug.
   private async write(fn: string, args: object): Promise<SaveResult> {
     const { data, error } = await this.client.rpc(fn, args);

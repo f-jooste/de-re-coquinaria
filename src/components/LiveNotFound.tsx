@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { recipeSlugFromPath } from '../lib/recipe-routes';
 import type { RecipeStore } from '../lib/recipe-store';
 import { getRecipeStore } from '../lib/recipe-store-instance';
-import EditRecipeButton from './EditRecipeButton';
+import RecipeActions from './RecipeActions';
 import RecipeView from './RecipeView';
 import { useLiveRecipe } from './use-live-recipe';
 
@@ -19,5 +19,5 @@ export default function LiveNotFound({ children, store = getRecipeStore(), pathn
   useEffect(() => setSlug(recipeSlugFromPath(pathname ?? window.location.pathname)), [pathname]);
   const live = useLiveRecipe(store, slug);
 
-  return live ? <RecipeView recipe={live} actions={<EditRecipeButton slug={live.slug} store={store} />} /> : children;
+  return live ? <RecipeView recipe={live} actions={<RecipeActions recipe={live} store={store} />} /> : children;
 }

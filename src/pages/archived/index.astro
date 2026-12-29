@@ -1,0 +1,16 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ArchivedRecipes from '../../components/ArchivedRecipes';
+---
+
+<BaseLayout title="Archived · De Re Coquinaria">
+  <div class="wrap archived-page">
+    <h1>Archived</h1>
+    <ArchivedRecipes client:load />
+  </div>
+</BaseLayout>
+
+<style>
+  .wrap.archived-page { padding-block: 48px }
+  .archived-page h1 { margin-bottom: 24px }
+</style>

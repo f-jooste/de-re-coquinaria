@@ -26,6 +26,7 @@ describe('HeaderAuth', () => {
     const link = await screen.findByRole('link', { name: 'Log in' });
     expect(link.getAttribute('href')).toMatch(/\/login\/$/);
     expect(screen.queryByRole('button', { name: 'Log out' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Archived' })).toBeNull();
   });
 
   it('shows "Log out" to a logged-in Admin, and returns to "Log in" after logging out', async () => {
@@ -33,6 +34,7 @@ describe('HeaderAuth', () => {
     await store.logIn(EMAIL, PASSWORD);
     render(<HeaderAuth store={store} />);
 
+    expect((await screen.findByRole('link', { name: 'Archived' })).getAttribute('href')).toMatch(/\/archived\/$/);
     fireEvent.click(await screen.findByRole('button', { name: 'Log out' }));
 
     await screen.findByRole('link', { name: 'Log in' });

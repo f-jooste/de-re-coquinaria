@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { InMemoryRecipeStore } from './in-memory-recipe-store';
-import { describeRecipeStoreSave, describeRecipeStoreSession } from './testing/recipe-store-contract';
+import { describeRecipeStoreArchive, describeRecipeStoreSave, describeRecipeStoreSession } from './testing/recipe-store-contract';
 import { makeRecipe } from './testing/recipe-fixture';
 
 const setUp = async () => {
@@ -10,6 +10,7 @@ const setUp = async () => {
 
 describeRecipeStoreSession('InMemoryRecipeStore', setUp);
 describeRecipeStoreSave('InMemoryRecipeStore', setUp);
+describeRecipeStoreArchive('InMemoryRecipeStore', setUp);
 
 describe('InMemoryRecipeStore: listing', () => {
   it('leaves out Archived Recipes', async () => {

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import ArchivedBadge from './ArchivedBadge';
 import DraftBadge from './DraftBadge';
 import { categoryDisplayName } from '../lib/category-display-name';
 import { withBase } from '../lib/base-path';
@@ -37,6 +38,7 @@ export default function RecipeView({ recipe, actions }: Props) {
             </nav>
             <h1 className="recipe-title">{recipe.title}</h1>
             {recipe.status === 'draft' && <DraftBadge />}
+            {recipe.archivedAt !== null && <ArchivedBadge />}
             {actions}
 
             {hasTimesOrServings && (

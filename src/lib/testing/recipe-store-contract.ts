@@ -139,3 +139,73 @@ export function describeRecipeStoreSave(name: string, setUp: () => Promise<Store
     });
   });
 }
+
+// Archiving behaviour every RecipeStore must share.
+export function describeRecipeStoreArchive(name: string, setUp: () => Promise<StoreUnderTest>) {
+  describe(`${name}: archive`, () => {
+    // A logged-in store holding one Recipe, and its Slug.
+    async function withRecipe(status: NewRecipe['status'] = 'published') {
+      const { store, email, password } = await setUp();
+      await store.logIn(email, password);
+      const saved = await store.save({
+        title: `Flan ${crypto.randomUUID().slice(0, 8)}`,
+        ingredients: ['x'],
+        steps: ['y'],
+        categories: ['dinner'],
+        tags: [],
+        prepMinutes: null,
+        cookMinutes: null,
+        servings: null,
+        notes: null,
+        status,
+      });
+      if (!saved.ok) throw new Error('save failed');
+      return { store, email, password, slug: saved.slug };
+    }
+
+    const slugs = async (read: Promise<{ slug: string }[]>) => (await read).map((r) => r.slug);
+
+    it.each(['draft', 'published'] as const)('moves a %s Recipe to the Archived list and back', async (status) => {
+      const { store, slug } = await withRecipe(status);
+      expect(await slugs(store.getArchivedRecipes())).not.toContain(slug);
+
+      expect(await store.archive(slug)).toBe(true);
+      expect(await slugs(store.getAllRecipes())).not.toContain(slug);
+      expect(await slugs(store.getArchivedRecipes())).toContain(slug);
+      expect((await store.getRecipeBySlug(slug))?.archivedAt).not.toBeNull();
+
+      expect(await store.restore(slug)).toBe(true);
+      expect(await slugs(store.getArchivedRecipes())).not.toContain(slug);
+      expect(await slugs(store.getAllRecipes())).toContain(slug);
+      expect(await store.getRecipeBySlug(slug)).toMatchObject({ status, archivedAt: null });
+    });
+
+    it('deletes an Archived Recipe forever, but never one that is not Archived', async () => {
+      const { store, slug } = await withRecipe();
+
+      expect(await store.deleteForever(slug)).toBe(false);
+      expect(await store.getRecipeBySlug(slug)).not.toBeNull();
+
+      await store.archive(slug);
+      expect(await store.deleteForever(slug)).toBe(true);
+      expect(await store.getRecipeBySlug(slug)).toBeNull();
+      expect(await slugs(store.getArchivedRecipes())).not.toContain(slug);
+    });
+
+    it('refuses when logged out', async () => {
+      const { store, email, password, slug } = await withRecipe();
+
+      await store.logOut();
+      expect(await store.archive(slug)).toBe(false);
+      await store.logIn(email, password);
+      expect((await store.getRecipeBySlug(slug))?.archivedAt).toBeNull();
+
+      await store.archive(slug);
+      await store.logOut();
+      expect(await store.restore(slug)).toBe(false);
+      expect(await store.deleteForever(slug)).toBe(false);
+      await store.logIn(email, password);
+      expect((await store.getRecipeBySlug(slug))?.archivedAt).not.toBeNull();
+    });
+  });
+}

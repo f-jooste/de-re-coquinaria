@@ -27,4 +27,12 @@ export interface RecipeStore {
   save(recipe: NewRecipe): Promise<SaveResult>;
   // Replaces every field of the Recipe at this Slug, all or nothing; the Slug never changes.
   update(slug: string, recipe: NewRecipe): Promise<SaveResult>;
+  // For a logged-in Admin: every Archived Recipe, newest first. Throws if they cannot be read.
+  getArchivedRecipes(): Promise<Recipe[]>;
+  // The next three answer false if nothing changed.
+  // Archiving and restoring leave the Draft or Published status as it was.
+  archive(slug: string): Promise<boolean>;
+  restore(slug: string): Promise<boolean>;
+  // Only an Archived Recipe can be deleted.
+  deleteForever(slug: string): Promise<boolean>;
 }

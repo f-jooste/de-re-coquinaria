@@ -1,7 +1,7 @@
 import { createClient, type SupportedStorage } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import { SupabaseRecipeStore } from '../../src/lib/supabase-recipe-store';
-import { describeRecipeStoreSave, describeRecipeStoreSession } from '../../src/lib/testing/recipe-store-contract';
+import { describeRecipeStoreArchive, describeRecipeStoreSave, describeRecipeStoreSession } from '../../src/lib/testing/recipe-store-contract';
 import { ANON_KEY, API_URL, serviceClient } from './harness';
 
 // Stands in for the browser's localStorage: outlives any one client.
@@ -31,6 +31,7 @@ const setUp = async () => ({ store: storeOn(memoryStorage()), ...(await createAd
 
 describeRecipeStoreSession('SupabaseRecipeStore', setUp);
 describeRecipeStoreSave('SupabaseRecipeStore', setUp);
+describeRecipeStoreArchive('SupabaseRecipeStore', setUp);
 
 describe('SupabaseRecipeStore: device session', () => {
   it('is still logged in after a restart on the same device', async () => {

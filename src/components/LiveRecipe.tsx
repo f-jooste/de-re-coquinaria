@@ -1,18 +1,19 @@
 import type { Recipe } from '../lib/recipe-source';
 import type { RecipeStore } from '../lib/recipe-store';
 import { getRecipeStore } from '../lib/recipe-store-instance';
-import EditRecipeButton from './EditRecipeButton';
 import NotFoundCard from './NotFoundCard';
+import RecipeActions from './RecipeActions';
 import RecipeView from './RecipeView';
 import { useLiveRecipe } from './use-live-recipe';
 
 interface Props {
   recipe: Recipe;
   store?: RecipeStore;
+  navigate?: (url: string) => void;
 }
 
 // The Live View of a built Recipe page.
-export default function LiveRecipe({ recipe, store = getRecipeStore() }: Props) {
+export default function LiveRecipe({ recipe, store = getRecipeStore(), navigate }: Props) {
   const live = useLiveRecipe(store, recipe.slug);
 
   if (live === null) {
@@ -23,5 +24,7 @@ export default function LiveRecipe({ recipe, store = getRecipeStore() }: Props) 
     );
   }
 
-  return <RecipeView recipe={live ?? recipe} actions={<EditRecipeButton slug={recipe.slug} store={store} />} />;
+  const shown = live ?? recipe;
+
+  return <RecipeView recipe={shown} actions={<RecipeActions recipe={shown} store={store} navigate={navigate} />} />;
 }

@@ -72,6 +72,38 @@ export class InMemoryRecipeStore implements RecipeStore {
     return { ok: true, slug };
   }
 
+  async getArchivedRecipes(): Promise<Recipe[]> {
+    if (!this.loggedIn) return [];
+    return sortNewestFirst(this.recipes.filter((recipe) => recipe.archivedAt !== null));
+  }
+
+  async archive(slug: string): Promise<boolean> {
+    const index = this.changeableIndex(slug, false);
+    if (index < 0) return false;
+    this.recipes[index] = { ...this.recipes[index], archivedAt: new Date().toISOString() };
+    return true;
+  }
+
+  async restore(slug: string): Promise<boolean> {
+    const index = this.changeableIndex(slug, true);
+    if (index < 0) return false;
+    this.recipes[index] = { ...this.recipes[index], archivedAt: null };
+    return true;
+  }
+
+  async deleteForever(slug: string): Promise<boolean> {
+    const index = this.changeableIndex(slug, true);
+    if (index < 0) return false;
+    this.recipes.splice(index, 1);
+    return true;
+  }
+
+  // Where the Recipe to change is; -1 if logged out, or none at this Slug is in that state.
+  private changeableIndex(slug: string, archived: boolean): number {
+    if (!this.loggedIn) return -1;
+    return this.recipes.findIndex((r) => r.slug === slug && (r.archivedAt !== null) === archived);
+  }
+
   // An existing Tag keeps its stored name.
   private keepTagNames(tags: TagWithName[]): TagWithName[] {
     return tags.map((tag) => {
