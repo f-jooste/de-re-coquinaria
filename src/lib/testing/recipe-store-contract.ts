@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NewRecipe, RecipeStore } from '../recipe-store';
+import type { EmailLink, NewRecipe, RecipeStore } from '../recipe-store';
 
 export interface StoreUnderTest {
   store: RecipeStore;
@@ -206,6 +206,49 @@ export function describeRecipeStoreArchive(name: string, setUp: () => Promise<St
       expect(await store.deleteForever(slug)).toBe(false);
       await store.logIn(email, password);
       expect((await store.getRecipeBySlug(slug))?.archivedAt).not.toBeNull();
+    });
+  });
+}
+
+// Setting a password from an emailed link; every RecipeStore must share this.
+export function describeRecipeStoreSetPassword(
+  name: string,
+  setUp: () => Promise<StoreUnderTest & { issueLink: () => Promise<EmailLink> }>,
+) {
+  describe(`${name}: set password`, () => {
+    const NEW_PASSWORD = 'Brand-new passw0rd!';
+
+    it('logs in, after which only the new password works', async () => {
+      const { store, email, password, issueLink } = await setUp();
+
+      expect(await store.setPassword(await issueLink(), NEW_PASSWORD)).toBe('saved');
+      expect(await store.isLoggedIn()).toBe(true);
+
+      await store.logOut();
+      expect(await store.logIn(email, password)).toBe('wrong-credentials');
+      expect(await store.logIn(email, NEW_PASSWORD)).toBe('ok');
+    });
+
+    it('refuses a used link, and one that never existed', async () => {
+      const { store, issueLink } = await setUp();
+      const link = await issueLink();
+      await store.setPassword(link, NEW_PASSWORD);
+      await store.logOut();
+
+      expect(await store.setPassword(link, 'Another passw0rd!')).toBe('invalid-link');
+      expect(await store.setPassword({ tokenHash: 'nonsense', type: 'recovery' }, NEW_PASSWORD)).toBe('invalid-link');
+      expect(await store.isLoggedIn()).toBe(false);
+    });
+
+    it('takes a corrected password on the same link, logging no one in until one is saved', async () => {
+      const { store, password, issueLink } = await setUp();
+      const link = await issueLink();
+
+      expect(await store.setPassword(link, 'weak')).toBe('weak-password');
+      expect(await store.setPassword(link, password)).toBe('same-password');
+      expect(await store.isLoggedIn()).toBe(false);
+      expect(await store.setPassword(link, NEW_PASSWORD)).toBe('saved');
+      expect(await store.isLoggedIn()).toBe(true);
     });
   });
 }

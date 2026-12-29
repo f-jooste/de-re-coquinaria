@@ -2,6 +2,14 @@ import type { Recipe } from './recipe-source';
 
 export type LogInResult = 'ok' | 'wrong-credentials' | 'unavailable';
 
+// The two parameters an invitation or password-reset email puts in its link.
+export interface EmailLink {
+  tokenHash: string;
+  type: 'invite' | 'recovery';
+}
+
+export type SetPasswordResult = 'saved' | 'invalid-link' | 'weak-password' | 'same-password' | 'unavailable';
+
 // What an Admin supplies; the store assigns the Slug and timestamps.
 export type NewRecipe = Pick<
   Recipe,
@@ -17,6 +25,9 @@ export interface RecipeStore {
   // Ends the session on this device only.
   logOut(): Promise<void>;
   isLoggedIn(): Promise<boolean>;
+  // Uses up the link and logs in as its account, replacing any session here; the account's other sessions end.
+  // A rejected password logs no one in, and the same link may be tried again on this store.
+  setPassword(link: EmailLink, password: string): Promise<SetPasswordResult>;
   // Calls back on every log in and log out; returns the unsubscribe function.
   onSessionChange(listener: (loggedIn: boolean) => void): () => void;
   // The Recipe as it stands, Draft or Archived included; null if there is none. Throws if it cannot be read.

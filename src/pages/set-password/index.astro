@@ -1,0 +1,11 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SetPasswordForm from '../../components/SetPasswordForm';
+---
+
+<BaseLayout title="Set your password · De Re Coquinaria" addButton={false}>
+  <div class="wrap login-page">
+    <h1>Set your password</h1>
+    <SetPasswordForm client:load />
+  </div>
+</BaseLayout>

@@ -19,10 +19,13 @@ export const anonClient = (): SupabaseClient => createClient(API_URL, ANON_KEY, 
 // Service-role client; bypasses RLS, so only for user admin, ground truth and canary.
 export const serviceClient = (): SupabaseClient => createClient(API_URL, SERVICE_KEY, opts);
 
+// Meets the local project's password rules.
+export const testPassword = () => `Aa1!${crypto.randomUUID()}`;
+
 // Admin-API-created user signed in via anon key; returns the session client, its JWT and user id.
 export async function signedInClient(): Promise<{ client: SupabaseClient; accessToken: string; userId: string }> {
   const email = `rls-${crypto.randomUUID()}@example.test`;
-  const password = crypto.randomUUID();
+  const password = testPassword();
   const created = await serviceClient().auth.admin.createUser({ email, password, email_confirm: true });
   if (created.error) throw created.error;
   const client = anonClient();

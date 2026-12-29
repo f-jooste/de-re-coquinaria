@@ -1,7 +1,8 @@
+import { meetsPasswordRules } from './password-rules';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import type { Recipe, TagWithName } from './recipe-source';
-import type { LogInResult, NewRecipe, RecipeStore, SaveResult } from './recipe-store';
+import type { EmailLink, LogInResult, NewRecipe, RecipeStore, SaveResult, SetPasswordResult } from './recipe-store';
 
 export interface AdminAccount {
   email: string;
@@ -17,7 +18,40 @@ export class InMemoryRecipeStore implements RecipeStore {
   readonly recipes: Recipe[] = [];
   private readonly tagNames = new Map<string, string>();
 
-  constructor(private readonly accounts: readonly AdminAccount[] = []) {}
+  private readonly accounts: AdminAccount[];
+  // Unused links, and the one already exchanged whose password was rejected.
+  private readonly links = new Map<string, { email: string; type: EmailLink['type'] }>();
+  private exchanged: { tokenHash: string; email: string } | null = null;
+
+  constructor(accounts: readonly AdminAccount[] = []) {
+    this.accounts = accounts.map((account) => ({ ...account }));
+  }
+
+  // Stands in for the email: an invitation also creates the account, with no password yet.
+  issueLink(email: string, type: EmailLink['type']): EmailLink {
+    if (type === 'invite') this.accounts.push({ email, password: '' });
+    const tokenHash = crypto.randomUUID();
+    this.links.set(tokenHash, { email, type });
+    return { tokenHash, type };
+  }
+
+  async setPassword({ tokenHash, type }: EmailLink, password: string): Promise<SetPasswordResult> {
+    if (this.exchanged?.tokenHash !== tokenHash) {
+      const link = this.links.get(tokenHash);
+      if (link?.type !== type) return 'invalid-link';
+      this.links.delete(tokenHash);
+      this.exchanged = { tokenHash, email: link.email };
+    }
+    const account = this.accounts.find((a) => a.email === this.exchanged?.email);
+    if (!account) return 'invalid-link';
+    if (!meetsPasswordRules(password)) return 'weak-password';
+    if (account.password === password) return 'same-password';
+
+    account.password = password;
+    this.exchanged = null;
+    this.setLoggedIn(true);
+    return 'saved';
+  }
 
   async logIn(email: string, password: string): Promise<LogInResult> {
     const known = this.accounts.some((a) => a.email === email && a.password === password);

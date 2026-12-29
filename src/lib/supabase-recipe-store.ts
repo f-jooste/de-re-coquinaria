@@ -1,14 +1,64 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { supabase } from './supabase-client';
+import { isAuthRetryableFetchError, isAuthSessionMissingError, type SupabaseClient } from '@supabase/supabase-js';
+import { createLinkClient, supabase } from './supabase-client';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import { RECIPE_COLUMNS, toRecipe, type RecipeRow } from './supabase-recipe-row';
 import type { Recipe } from './recipe-source';
-import type { LogInResult, NewRecipe, RecipeStore, SaveResult } from './recipe-store';
+import type { EmailLink, LogInResult, NewRecipe, RecipeStore, SaveResult, SetPasswordResult } from './recipe-store';
 
 // The session lives in the client's storage (localStorage in a browser), so it survives restarts.
 export class SupabaseRecipeStore implements RecipeStore {
-  constructor(private readonly client: SupabaseClient = supabase) {}
+  // The link whose token is used up but which has not yet logged this device in.
+  // `sent` is a password that may already be in place.
+  private exchange: { tokenHash: string; client: SupabaseClient; sent: string | null } | null = null;
+
+  constructor(
+    private readonly client: SupabaseClient = supabase,
+    private readonly newLinkClient: () => SupabaseClient = createLinkClient,
+  ) {}
+
+  async setPassword({ tokenHash, type }: EmailLink, password: string): Promise<SetPasswordResult> {
+    try {
+      if (this.exchange?.tokenHash !== tokenHash) {
+        const client = this.newLinkClient();
+        const { error } = await client.auth.verifyOtp({ token_hash: tokenHash, type });
+        if (error) return error.code === 'otp_expired' ? 'invalid-link' : 'unavailable';
+        this.exchange = { tokenHash, client, sent: null };
+      }
+      const exchange = this.exchange;
+
+      const { error: saveError } = await exchange.client.auth.updateUser({ password });
+      // "Same password" is success if it is the one an earlier, interrupted attempt sent.
+      if (saveError && !(saveError.code === 'same_password' && exchange.sent === password)) {
+        if (saveError.code === 'weak_password') return 'weak-password';
+        if (saveError.code === 'same_password') return 'same-password';
+        if (isAuthRetryableFetchError(saveError)) exchange.sent = password;
+        return this.failedExchange(saveError);
+      }
+      exchange.sent = password;
+
+      const { data, error: readError } = await exchange.client.auth.getSession();
+      if (!data.session) return this.failedExchange(readError);
+      const { error } = await this.client.auth.setSession(data.session);
+      if (error) return this.failedExchange(error);
+
+      this.exchange = null;
+      return 'saved';
+    } catch {
+      return 'unavailable';
+    }
+  }
+
+  // A session that has ended cannot be retried, so it is dropped; anything else can.
+  private failedExchange(error: (Error & { code?: string }) | null): SetPasswordResult {
+    const ended =
+      error === null ||
+      isAuthSessionMissingError(error) ||
+      ['session_not_found', 'session_expired', 'refresh_token_not_found', 'user_not_found'].includes(error.code ?? '');
+    if (!ended) return 'unavailable';
+    this.exchange = null;
+    return 'invalid-link';
+  }
 
   async logIn(email: string, password: string): Promise<LogInResult> {
     try {

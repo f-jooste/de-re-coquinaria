@@ -1,16 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { InMemoryRecipeStore } from './in-memory-recipe-store';
-import { describeRecipeStoreArchive, describeRecipeStoreSave, describeRecipeStoreSession } from './testing/recipe-store-contract';
+import { describeRecipeStoreArchive, describeRecipeStoreSave, describeRecipeStoreSession, describeRecipeStoreSetPassword } from './testing/recipe-store-contract';
 import { makeRecipe } from './testing/recipe-fixture';
 
 const setUp = async () => {
-  const account = { email: 'admin@example.test', password: 'correct horse' };
+  const account = { email: 'admin@example.test', password: 'Correct horse 1!' };
   return { store: new InMemoryRecipeStore([account]), ...account };
 };
 
 describeRecipeStoreSession('InMemoryRecipeStore', setUp);
 describeRecipeStoreSave('InMemoryRecipeStore', setUp);
 describeRecipeStoreArchive('InMemoryRecipeStore', setUp);
+describeRecipeStoreSetPassword('InMemoryRecipeStore', async () => {
+  const under = await setUp();
+  return { ...under, issueLink: async () => under.store.issueLink(under.email, 'recovery') };
+});
 
 describe('InMemoryRecipeStore: listing', () => {
   it('leaves out Archived Recipes', async () => {
