@@ -7,43 +7,75 @@ Tailored to our taste buds.
 
 Live site: https://f-jooste.github.io/de-re-coquinaria/
 
-Status: static MVP. Six Recipes, no Hero Photos, no Admin write path yet (see below).
+Status: Recipes live in Supabase and Admins write them in the browser. No Hero Photos yet.
 
 ## What's here
 
-Astro renders one static page per Recipe, plus the Category, Tag, home, all-Recipes and 404
-pages, from six Recipes checked into `src/data/recipes/` as JSON. Search runs client-side
-against a Fuse.js index built from that same data. Every internal link goes through Astro's
-base-path helper (`src/lib/base-path.ts`); a lint script fails the build on a hardcoded
-internal path, because that's what keeps a later host move a config change instead of a
-rewrite.
+A nightly build (03:00 SAST, also run on every push to `main`) reads every Published Recipe
+from Supabase and renders static pages: one per Recipe, plus the Category, Tag, home,
+all-Recipes and 404 pages. It deploys to GitHub Pages. Search runs client-side against a
+Fuse.js index built from the same data. Every internal link goes through the base-path helper
+(`src/lib/base-path.ts`); a lint script fails the build on a hardcoded internal path, because
+that's what keeps a later host move a config change instead of a rewrite.
 
-Every route reads Recipes through the `RecipeSource` interface (`src/lib/recipe-source.ts`),
-never through the JSON files directly.
+The build reads through the `RecipeSource` interface (`src/lib/recipe-source.ts`). Everything an
+Admin does in the browser goes through `RecipeStore` (`src/lib/recipe-store.ts`).
 
-All six Recipes are Published. Draft and Archived are handled in code (filtering, validation,
-the 404 fallback for a non-visible slug) and exercised by tests, but nothing in the checked-in
-data currently exercises them end to end.
+## Admin features
 
-No load-time figure to publish yet since this is only six recipes with no Hero Photos.
+- Log in and out with email and password
+- Add and edit Recipes, saved as Draft or Published
+- Archive, restore and delete forever
+- Live View on the Recipe page and All recipes, including Drafts (labelled) and Recipes
+  too new to have a built page
+
+Visitors see changes after the next build, as do the home, Category and Tag pages and search. Why:
+[ADR 0005](docs/adr/0005-live-view-over-rebuild-on-save.md).
+
+Not built yet: Hero Photo upload, invitations (#11) and password reset (#11).
+
+## Supabase
+
+The URL and publishable key are committed in `src/lib/supabase-client.ts`; row-level security is
+what protects the data. Every account is an Admin, so signups must stay disabled on
+the hosted project. Admin accounts are created, and passwords reset, in the Supabase dashboard. Schema changes are in `supabase/migrations/` and must be applied to the
+hosted project by hand.
+
+The nightly build's reads keep the Supabase project unpaused. The run then commits
+`.keepalive/last-build.txt`, so GitHub does not disable the schedule for repo inactivity.
+
+## Development
+
+Needs Node 22.12 or later.
+
+```
+npm install
+npm run dev       # uses the hosted Supabase project
+npm test
+npm run check
+npm run lint
+```
+
+The database tests need Docker:
+
+```
+npx supabase start
+npm run test:rls
+```
 
 ## File structure
 
 ```
 src/
-├── components/     Astro and React components (SearchIsland is the only island)
-├── data/recipes/   one JSON file per Recipe
+├── components/     Astro and React components
+├── data/recipes/   the original six Recipes as JSON, no longer read by the build
 ├── layouts/        BaseLayout
-├── lib/            RecipeSource, routing, filtering, search, validation
-├── pages/          routes: /, /recipes, /recipes/[slug], /categories/[slug], /tags/[slug], 404
+├── lib/            RecipeSource, RecipeStore, routing, filtering, search, validation
+├── pages/          /, /recipes, /recipes/[slug], /categories/[slug], /tags/[slug],
+│                   /login, /add, /edit, /archived, 404
 └── styles/         global.css
 
-scripts/
-└── lint-hardcoded-paths.mjs
+supabase/           migrations, seed, local config
+tests/rls/          database tests against local Supabase
+scripts/            path lint, local Supabase env for tests
 ```
-
-## Deferred: Supabase and the nightly build
-
-Recipes move into Supabase, a nightly build turns every Published one
-into the static pages, and an Admin gets a Live View and a
-write path.
