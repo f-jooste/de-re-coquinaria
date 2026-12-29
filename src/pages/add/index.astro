@@ -8,7 +8,7 @@ const categories = (await getRecipeSource()).getCategoriesWithCounts().map(({ sl
 ---
 
 <BaseLayout title="Add a Recipe · De Re Coquinaria" addButton={false}>
-  <div class="wrap add-recipe-page">
+  <div class="wrap recipe-form-page">
     <h1>Add a Recipe</h1>
     <AddRecipeForm categories={categories} client:load />
   </div>

@@ -1,9 +1,9 @@
 import { parseIngredientLines } from './ingredient-lines';
-import type { TagWithName } from './recipe-source';
+import type { Recipe, TagWithName } from './recipe-source';
 import type { NewRecipe } from './recipe-store';
 import { tagSlug } from './tags';
 
-// The Add form exactly as typed.
+// The Recipe form exactly as typed.
 export interface RecipeFormFields {
   title: string;
   ingredients: string;
@@ -27,6 +27,22 @@ export const emptyRecipeForm: RecipeFormFields = {
   servings: '',
   notes: '',
 };
+
+// A stored Recipe as the text that parses back into it.
+export function toRecipeForm(recipe: Recipe): RecipeFormFields {
+  const number = (value: number | null) => (value === null ? '' : String(value));
+  return {
+    title: recipe.title,
+    ingredients: recipe.ingredients.join('\n'),
+    steps: recipe.steps.join('\n'),
+    categories: recipe.categories,
+    tags: recipe.tags.map((tag) => tag.name).join(', '),
+    prepMinutes: number(recipe.prepMinutes),
+    cookMinutes: number(recipe.cookMinutes),
+    servings: number(recipe.servings),
+    notes: recipe.notes ?? '',
+  };
+}
 
 export type ParsedRecipeForm = { ok: true; recipe: NewRecipe } | { ok: false; problems: string[] };
 

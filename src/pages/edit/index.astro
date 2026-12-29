@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import EditRecipeForm from '../../components/EditRecipeForm';
+import { getRecipeSource } from '../../lib/recipe-source-instance';
+
+// One page for every Recipe: the build cannot know the ones added since.
+const categories = (await getRecipeSource()).getCategoriesWithCounts().map(({ slug, name }) => ({ slug, name }));
+---
+
+<BaseLayout title="Edit a Recipe · De Re Coquinaria" addButton={false}>
+  <div class="wrap recipe-form-page">
+    <h1>Edit a Recipe</h1>
+    <EditRecipeForm categories={categories} client:load />
+  </div>
+</BaseLayout>

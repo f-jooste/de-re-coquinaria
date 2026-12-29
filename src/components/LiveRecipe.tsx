@@ -1,6 +1,7 @@
 import type { Recipe } from '../lib/recipe-source';
 import type { RecipeStore } from '../lib/recipe-store';
 import { getRecipeStore } from '../lib/recipe-store-instance';
+import EditRecipeButton from './EditRecipeButton';
 import NotFoundCard from './NotFoundCard';
 import RecipeView from './RecipeView';
 import { useLiveRecipe } from './use-live-recipe';
@@ -22,5 +23,5 @@ export default function LiveRecipe({ recipe, store = getRecipeStore() }: Props) 
     );
   }
 
-  return <RecipeView recipe={live ?? recipe} />;
+  return <RecipeView recipe={live ?? recipe} actions={<EditRecipeButton slug={recipe.slug} store={store} />} />;
 }

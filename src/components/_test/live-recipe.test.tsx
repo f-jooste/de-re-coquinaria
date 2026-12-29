@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import LiveRecipe from '../LiveRecipe';
 import LiveNotFound from '../LiveNotFound';
 import { InMemoryRecipeStore } from '../../lib/in-memory-recipe-store';
@@ -36,6 +36,16 @@ describe('LiveRecipe, on a built Recipe page', () => {
     await act(() => store.logOut());
     expect(heading()).toBe('Miso salmon');
     expect(screen.queryByText('Draft')).toBeNull();
+  });
+
+  it('reads again when Back restores the page', async () => {
+    const store = await makeStore();
+    render(<LiveRecipe recipe={built} store={store} />);
+    await screen.findByRole('heading', { level: 1, name: 'Miso trout' });
+
+    store.recipes[0] = { ...current, title: 'Miso cod' };
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+    await screen.findByRole('heading', { level: 1, name: 'Miso cod' });
   });
 
   it('leaves a Visitor the built page, without reading the store', async () => {

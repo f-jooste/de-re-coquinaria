@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import DraftBadge from './DraftBadge';
 import { categoryDisplayName } from '../lib/category-display-name';
 import { withBase } from '../lib/base-path';
@@ -8,10 +9,12 @@ import './RecipeView.css';
 
 interface Props {
   recipe: Recipe;
+  // Admin controls, shown under the title.
+  actions?: ReactNode;
 }
 
 // The Recipe page body, from whatever Recipe it is handed: the static build and the browser share it.
-export default function RecipeView({ recipe }: Props) {
+export default function RecipeView({ recipe, actions }: Props) {
   const breadcrumbCategorySlug = recipe.categories[0];
   const tile = placeholderTile(recipe.title);
   const ingredientLines = parseIngredientLines(recipe.ingredients);
@@ -34,6 +37,7 @@ export default function RecipeView({ recipe }: Props) {
             </nav>
             <h1 className="recipe-title">{recipe.title}</h1>
             {recipe.status === 'draft' && <DraftBadge />}
+            {actions}
 
             {hasTimesOrServings && (
               <div className="recipe-meta">

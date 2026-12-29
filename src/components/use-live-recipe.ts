@@ -13,16 +13,24 @@ export function useLiveRecipe(store: RecipeStore, slug: string | null): Recipe |
     if (!loggedIn || slug === null) return;
     let active = true;
     const builtTitle = document.title;
-    store.getRecipeBySlug(slug).then(
-      (recipe) => {
-        if (!active) return;
-        setLive(recipe);
-        document.title = `${recipe ? recipe.title : 'Page not found'} · De Re Coquinaria`;
-      },
-      () => {},
-    );
+    const read = () =>
+      store.getRecipeBySlug(slug).then(
+        (recipe) => {
+          if (!active) return;
+          setLive(recipe);
+          document.title = `${recipe ? recipe.title : 'Page not found'} · De Re Coquinaria`;
+        },
+        () => {},
+      );
+    // Back can restore this page as it was left, from before a save.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void read();
+    };
+    void read();
+    window.addEventListener('pageshow', onPageShow);
     return () => {
       active = false;
+      window.removeEventListener('pageshow', onPageShow);
       document.title = builtTitle;
       setLive(undefined);
     };

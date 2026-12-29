@@ -84,3 +84,33 @@ describe('save_recipe', () => {
     expect((await stored(`save-${run}-anon`)).data).toEqual([]);
   });
 });
+
+describe('update_recipe', () => {
+  const update = (client: SupabaseClient, name: string, extra: object) =>
+    client.rpc('update_recipe', { target_slug: `save-${run}-${name}`, recipe: payload(name, extra) });
+
+  it.each([
+    ['an unknown Category', { categories: ['no-such'] }],
+    ['no Category', { categories: [] }],
+    ['no ingredient', { ingredients: [] }],
+    ['no step', { steps: [] }],
+  ])('changes nothing when refused for %s', async (_case, extra) => {
+    const name = `keep-${crypto.randomUUID().slice(0, 8)}`;
+    await admin.rpc('save_recipe', { recipe: payload(name) });
+    const before = (await stored(`save-${run}-${name}`)).data;
+
+    const { error } = await update(admin, name, { prep_minutes: 99, tags: [], ...extra });
+
+    expect(error).not.toBeNull();
+    expect((await stored(`save-${run}-${name}`)).data).toEqual(before);
+  });
+
+  it('refuses an anonymous caller', async () => {
+    await admin.rpc('save_recipe', { recipe: payload('mine') });
+
+    const { error } = await update(anonClient(), 'mine', { servings: 9 });
+
+    expect(error?.code).toBe('42501');
+    expect((await stored(`save-${run}-mine`)).data).toMatchObject([{ servings: 2 }]);
+  });
+});

@@ -25,4 +25,6 @@ export interface RecipeStore {
   getAllRecipes(): Promise<Recipe[]>;
   // Creates the Recipe with its Categories and Tags, all or nothing. An existing Tag keeps its name.
   save(recipe: NewRecipe): Promise<SaveResult>;
+  // Replaces every field of the Recipe at this Slug, all or nothing; the Slug never changes.
+  update(slug: string, recipe: NewRecipe): Promise<SaveResult>;
 }

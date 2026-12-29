@@ -59,21 +59,29 @@ export class SupabaseRecipeStore implements RecipeStore {
   }
 
   async save(recipe: NewRecipe): Promise<SaveResult> {
-    const { data, error } = await this.client.rpc('save_recipe', {
-      recipe: {
-        slug: recipeSlug(recipe.title),
-        title: recipe.title,
-        ingredients: recipe.ingredients,
-        steps: recipe.steps,
-        categories: recipe.categories,
-        tags: recipe.tags,
-        prep_minutes: recipe.prepMinutes,
-        cook_minutes: recipe.cookMinutes,
-        servings: recipe.servings,
-        notes: recipe.notes,
-        status: recipe.status,
-      },
-    });
+    return this.write('save_recipe', { recipe: { ...toPayload(recipe), slug: recipeSlug(recipe.title) } });
+  }
+
+  async update(slug: string, recipe: NewRecipe): Promise<SaveResult> {
+    return this.write('update_recipe', { target_slug: slug, recipe: toPayload(recipe) });
+  }
+
+  // Both database functions answer with the Recipe's Slug.
+  private async write(fn: string, args: object): Promise<SaveResult> {
+    const { data, error } = await this.client.rpc(fn, args);
     return error ? { ok: false } : { ok: true, slug: data as string };
   }
 }
+
+const toPayload = (recipe: NewRecipe) => ({
+  title: recipe.title,
+  ingredients: recipe.ingredients,
+  steps: recipe.steps,
+  categories: recipe.categories,
+  tags: recipe.tags,
+  prep_minutes: recipe.prepMinutes,
+  cook_minutes: recipe.cookMinutes,
+  servings: recipe.servings,
+  notes: recipe.notes,
+  status: recipe.status,
+});

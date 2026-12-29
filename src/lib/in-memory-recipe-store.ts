@@ -1,6 +1,6 @@
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
-import type { Recipe } from './recipe-source';
+import type { Recipe, TagWithName } from './recipe-source';
 import type { LogInResult, NewRecipe, RecipeStore, SaveResult } from './recipe-store';
 
 export interface AdminAccount {
@@ -56,15 +56,29 @@ export class InMemoryRecipeStore implements RecipeStore {
     let slug = base;
     for (let n = 2; this.recipes.some((r) => r.slug === slug); n++) slug = `${base}-${n}`;
 
-    const tags = recipe.tags.map((tag) => {
-      const name = this.tagNames.get(tag.slug) ?? tag.name;
-      this.tagNames.set(tag.slug, name);
-      return { slug: tag.slug, name };
-    });
+    const tags = this.keepTagNames(recipe.tags);
 
     const now = new Date().toISOString();
     this.recipes.push({ ...recipe, tags, slug, heroPath: null, archivedAt: null, createdAt: now, updatedAt: now });
     return { ok: true, slug };
+  }
+
+  async update(slug: string, recipe: NewRecipe): Promise<SaveResult> {
+    const index = this.recipes.findIndex((r) => r.slug === slug);
+    if (!this.loggedIn || index < 0) return { ok: false };
+
+    const tags = this.keepTagNames(recipe.tags);
+    this.recipes[index] = { ...this.recipes[index], ...recipe, tags, updatedAt: new Date().toISOString() };
+    return { ok: true, slug };
+  }
+
+  // An existing Tag keeps its stored name.
+  private keepTagNames(tags: TagWithName[]): TagWithName[] {
+    return tags.map((tag) => {
+      const name = this.tagNames.get(tag.slug) ?? tag.name;
+      this.tagNames.set(tag.slug, name);
+      return { slug: tag.slug, name };
+    });
   }
 
   private setLoggedIn(loggedIn: boolean): void {

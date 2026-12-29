@@ -97,6 +97,42 @@ export function describeRecipeStoreSave(name: string, setUp: () => Promise<Store
       ]);
     });
 
+    it('updates every field, keeping the Slug when renamed and an existing Tag name', async () => {
+      const { store, email, password } = await setUp();
+      await store.logIn(email, password);
+      const run = crypto.randomUUID().slice(0, 8);
+      const tag = { slug: `u-${run}`, name: `U ${run}` };
+      await store.save({ ...recipe(`Pie ${run}`), tags: [tag] });
+
+      const changed: NewRecipe = {
+        title: `Tart ${run}`,
+        ingredients: ['a', 'b'],
+        steps: ['c', 'd'],
+        categories: ['lunch'],
+        tags: [{ slug: tag.slug, name: 'Renamed' }],
+        prepMinutes: 1,
+        cookMinutes: 2,
+        servings: 3,
+        notes: 'n',
+        status: 'draft',
+      };
+      expect(await store.update(`pie-${run}`, changed)).toEqual({ ok: true, slug: `pie-${run}` });
+
+      expect(await store.getRecipeBySlug(`pie-${run}`)).toMatchObject({ ...changed, tags: [tag], slug: `pie-${run}` });
+      expect(await store.getRecipeBySlug(`tart-${run}`)).toBeNull();
+    });
+
+    it('refuses to update a Recipe that does not exist, or when logged out', async () => {
+      const { store, email, password } = await setUp();
+      await store.logIn(email, password);
+      const run = crypto.randomUUID().slice(0, 8);
+      await store.save(recipe(`Bun ${run}`));
+
+      expect(await store.update(`no-such-${run}`, recipe('x'))).toEqual({ ok: false });
+      await store.logOut();
+      expect(await store.update(`bun-${run}`, recipe('x'))).toEqual({ ok: false });
+    });
+
     it('refuses to save when logged out', async () => {
       const { store } = await setUp();
       expect(await store.save(recipe('Nobody'))).toEqual({ ok: false });
