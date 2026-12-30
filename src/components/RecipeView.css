@@ -18,6 +18,7 @@
   font-family: 'Young Serif', Georgia, serif;
   font-size: 140px;
 }
+.btn.clear-ticks { align-self: flex-end }
 .recipe-section-title { font-size: 30px; margin-bottom: 20px }
 .recipe-notes {
   background: var(--color-notes-bg);

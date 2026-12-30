@@ -51,7 +51,7 @@ describe('Recipe page', () => {
 
   it('renders Steps numbered and each in its own list item', async () => {
     const { html } = await renderRecipe({ steps: ['First step.', 'Second step.', 'Third step.'] });
-    const matches = html.match(/<li[^>]*><span[^>]*>/g) ?? [];
+    const matches = html.match(/<li value="\d"[^>]*>/g) ?? [];
     expect(matches.length).toBe(3);
     expect(html).toContain('First step.');
     expect(html).toContain('Third step.');
@@ -60,7 +60,14 @@ describe('Recipe page', () => {
   it('renders a colon-suffixed step as a Sub-heading', async () => {
     const { html } = await renderRecipe({ steps: ['For the sauce:', 'Blend.'] });
     expect(html).toMatch(/<li class="steps-h"[^>]*><span[^>]*>For the sauce:<\/span>/);
-    expect(html).toMatch(/<li value="1"[^>]*><span[^>]*>Blend\.<\/span>/);
+    expect(html).toMatch(/<li value="1"[^>]*><label[^>]*><input[^>]*><\/label><span[^>]*>Blend\.<\/span>/);
+  });
+
+  it('renders every checkbox unticked', async () => {
+    const { html } = await renderRecipe({ ingredients: ['1 egg'], steps: ['Boil.'] });
+    const boxes = html.match(/<input type="checkbox"[^>]*>/g) ?? [];
+    expect(boxes.length).toBe(2);
+    expect(boxes.join('')).not.toMatch(/ checked/);
   });
 
   it('omits the Notes section entirely when there are no Notes', async () => {

@@ -6,6 +6,8 @@ import { withBase } from '../lib/base-path';
 import { placeholderTile } from '../lib/placeholder-tile';
 import { parseRecipeLines, parseStepLines } from '../lib/recipe-lines';
 import type { Recipe } from '../lib/recipe-source';
+import { tickKeys } from '../lib/ticks';
+import { useTicks } from './use-ticks';
 import './RecipeView.css';
 
 interface Props {
@@ -20,7 +22,17 @@ export default function RecipeView({ recipe, actions }: Props) {
   const tile = placeholderTile(recipe.title);
   const ingredientLines = parseRecipeLines(recipe.ingredients);
   const stepLines = parseStepLines(recipe.steps);
+  const ingredientKeys = tickKeys('ingredient', recipe.ingredients);
+  const stepKeys = tickKeys('step', recipe.steps);
+  const ticks = useTicks(recipe.slug);
   const hasTimesOrServings = recipe.prepMinutes !== null || recipe.cookMinutes !== null || recipe.servings !== null;
+
+  // The label is only a bigger tap target: it holds no text, so tapping the line does not tick it.
+  const tickBox = (name: string, key: string) => (
+    <label className="tick">
+      <input type="checkbox" aria-label={name} autoComplete="off" checked={ticks.isTicked(key)} onChange={() => ticks.toggle(key)} />
+    </label>
+  );
 
   return (
     <div className="wrap recipe-page">
@@ -79,12 +91,21 @@ export default function RecipeView({ recipe, actions }: Props) {
 
         <hr className="rule" />
 
+        <button type="button" className="btn btn-secondary clear-ticks" onClick={ticks.clear}>Clear ticks</button>
+
         <div className="split">
           <div>
             <h2 className="recipe-section-title">Ingredients</h2>
             <ul className="ing">
               {ingredientLines.map((line, index) => (
-                <li key={index} className={line.heading ? 'ing-h' : undefined}>{line.text}</li>
+                line.heading ? (
+                  <li key={index} className="ing-h">{line.text}</li>
+                ) : (
+                  <li key={index} className={ticks.isTicked(ingredientKeys[index]) ? 'ticked' : undefined}>
+                    {tickBox(line.text, ingredientKeys[index])}
+                    <span className="line-text">{line.text}</span>
+                  </li>
+                )
               ))}
             </ul>
           </div>
@@ -92,8 +113,13 @@ export default function RecipeView({ recipe, actions }: Props) {
             <h2 className="recipe-section-title">Steps</h2>
             <ol className="steps">
               {stepLines.map((line, index) => (
-                <li key={index} className={line.heading ? 'steps-h' : undefined} value={line.number ?? undefined}>
-                  <span>{line.text}</span>
+                <li
+                  key={index}
+                  className={line.heading ? 'steps-h' : ticks.isTicked(stepKeys[index]) ? 'ticked' : undefined}
+                  value={line.number ?? undefined}
+                >
+                  {!line.heading && tickBox(line.text, stepKeys[index])}
+                  <span className={line.heading ? undefined : 'line-text'}>{line.text}</span>
                 </li>
               ))}
             </ol>
