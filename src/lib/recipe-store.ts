@@ -49,16 +49,17 @@ export interface RecipeStore {
   getAllRecipes(): Promise<Recipe[]>;
   // Creates the Recipe with its Categories and Tags, all or nothing. An existing Tag keeps its name.
   // A failed save stores no Recipe, and removes the photo's files where it can.
+  // Files a Recipe stops naming are deleted once it is written; failing to delete them fails nothing.
   save(recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult>;
   // Replaces every field of the Recipe at this Slug, all or nothing; the Slug never changes.
-  // Without a photo the Recipe keeps the one it has.
-  update(slug: string, recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult>;
+  // A photo replaces the one it has, null removes it, and without either it is kept.
+  update(slug: string, recipe: NewRecipe, photo?: NewPhoto | null): Promise<SaveResult>;
   // For a logged-in Admin: every Archived Recipe, newest first. Throws if they cannot be read.
   getArchivedRecipes(): Promise<Recipe[]>;
   // The next three answer false if nothing changed.
   // Archiving and restoring leave the Draft or Published status as it was.
   archive(slug: string): Promise<boolean>;
   restore(slug: string): Promise<boolean>;
-  // Only an Archived Recipe can be deleted.
+  // Only an Archived Recipe can be deleted. Its photo's files go with it.
   deleteForever(slug: string): Promise<boolean>;
 }

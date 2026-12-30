@@ -5,7 +5,7 @@ import type { PhotoDecoder } from '../lib/hero-photo';
 import { insertAtCursor } from '../lib/insert-at-cursor';
 import { parseRecipeForm, type RecipeFormFields } from '../lib/recipe-form';
 import { recipeLink } from '../lib/recipe-links';
-import type { CategoryDefinition } from '../lib/recipe-source';
+import type { CategoryDefinition, Recipe } from '../lib/recipe-source';
 import type { NewPhoto, NewRecipe, SaveResult } from '../lib/recipe-store';
 import PhotoField, { usePickedPhoto } from './PhotoField';
 import RecipeLinkPicker, { type LoadRecipes } from './RecipeLinkPicker';
@@ -23,11 +23,11 @@ interface Props {
   initial: RecipeFormFields;
   // The first is what Enter does.
   actions: [SaveAction, SaveAction];
-  save: (recipe: NewRecipe, photo?: NewPhoto) => Promise<SaveResult>;
+  save: (recipe: NewRecipe, photo?: NewPhoto | null) => Promise<SaveResult>;
   // The Recipes a Recipe Link can be made to.
   loadLinkable: LoadRecipes;
-  // False where the Recipe already has one.
-  offerPhoto?: boolean;
+  // The Recipe being edited, whose photo can be replaced or removed.
+  editing?: Recipe;
   decodePhoto?: PhotoDecoder;
   loggedIn: boolean | null;
   // Stands in for an untouched form when nobody is logged in.
@@ -44,7 +44,7 @@ const openPage = (url: string) => window.location.replace(url);
 
 // The form behind both adding and editing a Recipe.
 export default function RecipeForm({ categories, initial, actions, save, loadLinkable, loggedIn, loggedOut,
-  offerPhoto = true, decodePhoto = decodePhotoInBrowser, navigate = openPage,
+  editing, decodePhoto = decodePhotoInBrowser, navigate = openPage,
 }: Props) {
   const [untouched] = useState(initial);
   const [fields, setFields] = useState(untouched);
@@ -117,7 +117,7 @@ export default function RecipeForm({ categories, initial, actions, save, loadLin
     }
     setProblems([]);
     setPending(true);
-    const result = await save(parsed.recipe, picked.photo).catch(() => ({ ok: false }) as const);
+    const result = await save(parsed.recipe, picked.change).catch(() => ({ ok: false }) as const);
     if (!result.ok) {
       setPending(false);
       const kept = picked.photo ? 'text and photo are' : 'text is';
@@ -136,7 +136,7 @@ export default function RecipeForm({ categories, initial, actions, save, loadLin
   }
 
   // A failed save must not unmount the typed text, even if the session lapsed; hence only an untouched form is replaced.
-  if (!loggedIn && fields === untouched && !picked.photo && !picked.preparing) return loggedIn === null ? null : loggedOut;
+  if (!loggedIn && fields === untouched && picked.change === undefined && !picked.preparing) return loggedIn === null ? null : loggedOut;
 
   return (
     <form className="recipe-form" method="post" noValidate onSubmit={handleSubmit}>
@@ -192,7 +192,7 @@ export default function RecipeForm({ categories, initial, actions, save, loadLin
         <textarea {...bind('notes')} rows={3} />
         {tools('notes', 'Notes', { degrees: true })}
       </div>
-      {offerPhoto && <PhotoField picked={picked} />}
+      <PhotoField picked={picked} recipe={editing} />
       {problems.length > 0 && (
         <div className="err" role="alert">
           {problems.map((problem) => <p key={problem}>{problem}</p>)}

@@ -2,7 +2,9 @@ import { isAuthRetryableFetchError, isAuthSessionMissingError, type SupabaseClie
 import { createLinkClient, supabase } from './supabase-client';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
-import { croppedFile, newPhotoPaths, ORIGINAL_BUCKET, PHOTO_BUCKET } from './photo-files';
+import {
+  croppedFile, newPhotoPaths, ORIGINAL_BUCKET, PHOTO_BUCKET, unusedFiles, type PhotoFile,
+} from './photo-files';
 import { RECIPE_COLUMNS, toRecipe, type RecipeRow } from './supabase-recipe-row';
 import type { Recipe } from './recipe-source';
 import type {
@@ -128,10 +130,27 @@ export class SupabaseRecipeStore implements RecipeStore {
     );
   }
 
-  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult> {
-    return this.withPhoto(photo, (hero) =>
-      this.write('update_recipe', { target_slug: slug, recipe: { ...toPayload(recipe), ...hero } }),
-    );
+  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto | null): Promise<SaveResult> {
+    let before: HeroColumns | null = null;
+    // Looked up first, as the write forgets them.
+    if (photo !== undefined) {
+      const { data, error } = await this.client
+        .from('recipes')
+        .select(HERO_PATH_COLUMNS)
+        .eq('slug', slug)
+        .maybeSingle()
+        .overrideTypes<HeroColumns, { merge: false }>();
+      if (error) return { ok: false };
+      before = data;
+    }
+
+    let after: HeroColumns = {};
+    const result = await this.withPhoto(photo, (hero) => {
+      after = hero;
+      return this.write('update_recipe', { target_slug: slug, recipe: { ...toPayload(recipe), ...hero } });
+    });
+    if (result.ok && before) await this.removeFiles(unusedFiles(toPaths(before), toPaths(after)));
+    return result;
   }
 
   async getArchivedRecipes(): Promise<Recipe[]> {
@@ -172,16 +191,26 @@ export class SupabaseRecipeStore implements RecipeStore {
       .delete()
       .eq('slug', slug)
       .not('archived_at', 'is', null)
-      .select('slug');
-    return !error && data.length > 0;
+      .select(HERO_PATH_COLUMNS)
+      .overrideTypes<HeroColumns[], { merge: false }>();
+    if (error || data.length === 0) return false;
+    await this.removeFiles(unusedFiles(toPaths(data[0])));
+    return true;
+  }
+
+  // Never throws: a file left behind must not fail what has already been done.
+  private async removeFiles(files: PhotoFile[]): Promise<void> {
+    await Promise.allSettled(files.map(async ({ bucket, name }) => this.client.storage.from(bucket).remove([name])));
   }
 
   // Uploads the photo's files, then writes the Recipe naming them; removes them again if it was not written.
   private async withPhoto(
-    photo: NewPhoto | undefined,
-    write: (hero: object) => Promise<WriteResult>,
+    photo: NewPhoto | null | undefined,
+    write: (hero: HeroColumns) => Promise<WriteResult>,
   ): Promise<SaveResult> {
-    if (!photo) return (await write({})).result;
+    if (photo === undefined) return (await write({})).result;
+    // The crop is left out: a JSON null would be stored as one, not as SQL null.
+    if (photo === null) return (await write({ hero_path: null, hero_original_path: null })).result;
 
     const { heroPath, heroOriginalPath } = newPhotoPaths();
     const files = [
@@ -198,11 +227,8 @@ export class SupabaseRecipeStore implements RecipeStore {
         if (error) throw error;
       }),
     );
-    const removeFiles = () =>
-      Promise.allSettled(files.map(({ bucket, name }) => this.client.storage.from(bucket).remove([name])));
-
     if (uploads.some((upload) => upload.status === 'rejected')) {
-      await removeFiles();
+      await this.removeFiles(files);
       return { ok: false };
     }
     const { result, refused } = await write({
@@ -210,7 +236,7 @@ export class SupabaseRecipeStore implements RecipeStore {
       hero_original_path: heroOriginalPath,
       hero_crop: photo.crop,
     });
-    if (refused) await removeFiles();
+    if (refused) await this.removeFiles(files);
     return result;
   }
 
@@ -225,6 +251,12 @@ export class SupabaseRecipeStore implements RecipeStore {
 }
 
 type WriteResult = { result: SaveResult; refused: boolean };
+
+const HERO_PATH_COLUMNS = 'hero_path,hero_original_path';
+
+type HeroColumns = Partial<Pick<RecipeRow, 'hero_path' | 'hero_original_path' | 'hero_crop'>>;
+
+const toPaths = (row: HeroColumns) => ({ heroPath: row.hero_path, heroOriginalPath: row.hero_original_path });
 
 const toPayload = (recipe: NewRecipe) => ({
   title: recipe.title,

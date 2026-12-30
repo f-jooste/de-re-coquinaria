@@ -171,20 +171,117 @@ describe('editing a Recipe', () => {
     expect(store.recipes[0].heroPath).not.toBeNull();
     expect(store.files.size).toBe(3);
   });
+});
 
-  it('keeps the photo of a Recipe that has one', async () => {
+describe('changing a Recipe\'s Hero Photo', () => {
+  async function renderWithPhoto() {
     const store = await adminStore();
-    const hero = { heroPath: 'kept', heroOriginalPath: 'kept.jpg', heroCrop: { x: 0, y: 0, width: 1, height: 1 } };
-    store.recipes.push(makeRecipe({ slug: 'soup', title: 'Soup', ...hero }));
+    store.recipes.push(makeRecipe({ slug: 'soup', title: 'Soup' }));
+    await store.update('soup', store.recipes[0], {
+      large: new Blob(['old large']), small: new Blob(['old small']), original: new Blob(['old original']),
+      crop: { x: 0, y: 0, width: 1, height: 1 },
+    });
+    const old = store.recipes[0];
     const navigate = await renderEdit(store);
-    // Replacing it is not offered yet.
-    expect(screen.queryByLabelText(/^Photo/)).toBeNull();
+    return { store, old, navigate };
+  }
+
+  const current = () => screen.queryByRole('img', { name: 'Soup' });
+  const save = async (navigate: ReturnType<typeof vi.fn>) => {
+    click('Save');
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+  };
+  const OLD = ['old large', 'old small', 'old original'];
+
+  it('shows the current one, and keeps it through a save that leaves it alone', async () => {
+    const { store, old, navigate } = await renderWithPhoto();
+    expect(current()!.getAttribute('src')).toContain(`${old.heroPath}-400.jpg`);
 
     type(/^Notes/, 'Changed.');
+    await save(navigate);
+
+    expect(store.recipes[0]).toMatchObject({ heroPath: old.heroPath, notes: 'Changed.' });
+    expect(await stored(store)).toEqual(OLD);
+  });
+
+  it('replaces it only on save', async () => {
+    const { store, old, navigate } = await renderWithPhoto();
+
+    pick('new');
+    await preview();
+    expect(current()).toBeNull();
+    expect(await stored(store)).toEqual(OLD);
+    await save(navigate);
+
+    expect(store.recipes[0].heroPath).not.toBe(old.heroPath);
+    expect((await stored(store)).map((file) => file.split(' ')[0])).toEqual(['new', 'new', 'new']);
+  });
+
+  it('removes it only on save', async () => {
+    const { store, navigate } = await renderWithPhoto();
+
+    click('Remove photo');
+    expect(current()).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('removed when you save');
+    expect(await stored(store)).toEqual(OLD);
+    await save(navigate);
+
+    expect(store.recipes[0]).toMatchObject({ heroPath: null, heroOriginalPath: null, heroCrop: null });
+    expect(store.files.size).toBe(0);
+  });
+
+  it.each([
+    ['a removal', () => click('Remove photo')],
+    ['a replacement', () => pick('new')],
+    ['an unreadable file', () => pick('not a photo')],
+  ])('can go back on %s before saving', async (_, change) => {
+    const { store, old, navigate } = await renderWithPhoto();
+    change();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep the current photo' }));
+
+    expect(current()).not.toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((screen.getByLabelText(/^Photo/) as HTMLInputElement).value).toBe('');
+    await save(navigate);
+    expect(store.recipes[0].heroPath).toBe(old.heroPath);
+  });
+
+  it('can remove it after picking a replacement', async () => {
+    const { store, navigate } = await renderWithPhoto();
+    pick('new');
+    await preview();
+
+    click('Remove photo');
+    await save(navigate);
+
+    expect(store.recipes[0].heroPath).toBeNull();
+    expect(store.files.size).toBe(0);
+  });
+
+  it('keeps a removal in the form when the save fails', async () => {
+    const { store, old, navigate } = await renderWithPhoto();
+    const update = store.update.bind(store);
+    store.update = async () => ({ ok: false });
+    click('Remove photo');
+
     click('Save');
 
-    await waitFor(() => expect(navigate).toHaveBeenCalled());
-    expect(store.recipes[0]).toMatchObject({ ...hero, notes: 'Changed.' });
+    await screen.findByRole('alert');
+    expect(current()).toBeNull();
+    expect(store.recipes[0].heroPath).toBe(old.heroPath);
+    store.update = update;
+    await save(navigate);
+    expect(store.recipes[0].heroPath).toBeNull();
+  });
+
+  it('keeps a removal on screen if the session lapses', async () => {
+    const { store } = await renderWithPhoto();
+    click('Remove photo');
+
+    await store.logOut();
+
+    await screen.findByRole('button', { name: 'Keep the current photo' });
   });
 });
 

@@ -292,6 +292,66 @@ export function describeRecipeStorePhotos(name: string, setUp: () => Promise<Pho
       });
     });
 
+    const filesOf = ({ heroPath, heroOriginalPath }: Recipe) => [
+      `recipe-photos/${heroPath}-1200.jpg`,
+      `recipe-photos/${heroPath}-400.jpg`,
+      `recipe-originals/${heroOriginalPath}`,
+    ];
+
+    async function expectDeleted({ readFile }: PhotoStoreUnderTest, stored: Recipe) {
+      for (const file of filesOf(stored)) await expect(readFile(file)).rejects.toThrow();
+    }
+
+    it('replaces a photo, deleting the old files', async () => {
+      const under = await loggedIn();
+      const draft = recipe('Swap');
+      const old = await savedRecipe(under, draft, photo('old'));
+
+      expect(await under.store.update(old.slug, draft, photo('new'))).toEqual({ ok: true, slug: old.slug });
+
+      await expectStored(under, (await under.store.getRecipeBySlug(old.slug))!, 'new');
+      await expectDeleted(under, old);
+    });
+
+    it('removes a photo, deleting its files', async () => {
+      const under = await loggedIn();
+      const draft = recipe('Bare');
+      const old = await savedRecipe(under, draft, photo('old'));
+
+      expect(await under.store.update(old.slug, draft, null)).toEqual({ ok: true, slug: old.slug });
+
+      expect(await under.store.getRecipeBySlug(old.slug)).toMatchObject({ heroPath: null, heroOriginalPath: null, heroCrop: null });
+      await expectDeleted(under, old);
+    });
+
+    it('keeps the old photo and its files when the change cannot be saved', async () => {
+      const under = await loggedIn();
+      const draft = recipe('Stays');
+      const old = await savedRecipe(under, draft, photo('old'));
+      await under.store.logOut();
+
+      expect(await under.store.update(old.slug, draft, photo('new'))).toEqual({ ok: false });
+      expect(await under.store.update(old.slug, draft, null)).toEqual({ ok: false });
+
+      await under.store.logIn(under.email, under.password);
+      await expectStored(under, (await under.store.getRecipeBySlug(old.slug))!, 'old');
+    });
+
+    it('keeps the files through archiving and restoring, and deletes them with the Recipe', async () => {
+      const under = await loggedIn();
+      const old = await savedRecipe(under, recipe('Gone'), photo('old'));
+
+      // Refused, as the Recipe is not Archived.
+      await under.store.deleteForever(old.slug);
+      await under.store.archive(old.slug);
+      await under.store.restore(old.slug);
+      await under.store.archive(old.slug);
+      await expectStored(under, (await under.store.getRecipeBySlug(old.slug))!, 'old');
+
+      expect(await under.store.deleteForever(old.slug)).toBe(true);
+      await expectDeleted(under, old);
+    });
+
     it('leaves no files behind when the Recipe cannot be written', async () => {
       const under = await loggedIn();
       const before = await under.listFiles();

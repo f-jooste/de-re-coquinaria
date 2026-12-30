@@ -1,5 +1,5 @@
 import { meetsPasswordRules } from './password-rules';
-import { croppedFile, newPhotoPaths, ORIGINAL_BUCKET, PHOTO_BUCKET } from './photo-files';
+import { croppedFile, newPhotoPaths, ORIGINAL_BUCKET, PHOTO_BUCKET, unusedFiles, type PhotoPaths } from './photo-files';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import type { Recipe, TagWithName } from './recipe-source';
@@ -11,6 +11,8 @@ export interface AdminAccount {
   email: string;
   password: string;
 }
+
+const NO_PHOTO = { heroPath: null, heroOriginalPath: null, heroCrop: null };
 
 // Test-only RecipeStore, holding its session in memory.
 export class InMemoryRecipeStore implements RecipeStore {
@@ -104,18 +106,20 @@ export class InMemoryRecipeStore implements RecipeStore {
     const tags = this.keepTagNames(recipe.tags);
 
     const now = new Date().toISOString();
-    const hero = photo ? this.storePhoto(photo) : { heroPath: null, heroOriginalPath: null, heroCrop: null };
+    const hero = photo ? this.storePhoto(photo) : NO_PHOTO;
     this.recipes.push({ ...recipe, ...hero, tags, slug, archivedAt: null, createdAt: now, updatedAt: now });
     return { ok: true, slug };
   }
 
-  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult> {
+  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto | null): Promise<SaveResult> {
     const index = this.recipes.findIndex((r) => r.slug === slug);
     if (!this.loggedIn || index < 0) return { ok: false };
 
     const tags = this.keepTagNames(recipe.tags);
-    const hero = photo && this.storePhoto(photo);
-    this.recipes[index] = { ...this.recipes[index], ...recipe, ...hero, tags, updatedAt: new Date().toISOString() };
+    const hero = photo ? this.storePhoto(photo) : photo === null ? NO_PHOTO : undefined;
+    const old = this.recipes[index];
+    this.recipes[index] = { ...old, ...recipe, ...hero, tags, updatedAt: new Date().toISOString() };
+    this.removeFiles(old, this.recipes[index]);
     return { ok: true, slug };
   }
 
@@ -141,7 +145,8 @@ export class InMemoryRecipeStore implements RecipeStore {
   async deleteForever(slug: string): Promise<boolean> {
     const index = this.changeableIndex(slug, true);
     if (index < 0) return false;
-    this.recipes.splice(index, 1);
+    const [deleted] = this.recipes.splice(index, 1);
+    this.removeFiles(deleted);
     return true;
   }
 
@@ -151,6 +156,10 @@ export class InMemoryRecipeStore implements RecipeStore {
     this.files.set(`${PHOTO_BUCKET}/${croppedFile(heroPath, 400)}`, small);
     this.files.set(`${ORIGINAL_BUCKET}/${heroOriginalPath}`, original);
     return { heroPath, heroOriginalPath, heroCrop: crop };
+  }
+
+  private removeFiles(before: PhotoPaths, after?: PhotoPaths): void {
+    for (const { bucket, name } of unusedFiles(before, after)) this.files.delete(`${bucket}/${name}`);
   }
 
   // Where the Recipe to change is; -1 if logged out, or none at this Slug is in that state.

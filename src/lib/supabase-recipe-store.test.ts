@@ -75,3 +75,75 @@ describe('SupabaseRecipeStore: saving a photo when something fails', () => {
     expect(files.size).toBe(3);
   });
 });
+
+describe('SupabaseRecipeStore: cleaning up old photo files', () => {
+  const recipe = {
+    title: 'Soup', ingredients: ['x'], steps: ['y'], categories: ['dinner'], tags: [],
+    prepMinutes: null, cookMinutes: null, servings: null, notes: null, status: 'draft' as const,
+  };
+  const blob = new Blob(['x'], { type: 'image/jpeg' });
+  const photo = { large: blob, small: blob, original: blob, crop: { x: 0, y: 0, width: 1, height: 1 } };
+  const old = { slug: 'soup', hero_path: 'old', hero_original_path: 'old.jpg' };
+  const OLD_FILES = ['recipe-originals/old.jpg', 'recipe-photos/old-1200.jpg', 'recipe-photos/old-400.jpg'];
+
+  // A Recipe with a photo, on a server where the named things fail.
+  function stubbed({ writeError = null as { code: string } | null, failRemove = false, failRead = false } = {}) {
+    const files = new Set(OLD_FILES);
+    const answer = (data: unknown) => ({ data, error: null });
+    const query = {
+      select: () => query,
+      delete: () => query,
+      eq: () => query,
+      not: () => query,
+      overrideTypes: () => query,
+      maybeSingle: () => ({ overrideTypes: async () => (failRead ? { data: null, error: new Error('offline') } : answer(old)) }),
+      then: (resolve: (value: unknown) => void) => resolve(answer([old])),
+    };
+    const client = {
+      from: () => query,
+      storage: {
+        from: (bucket: string) => ({
+          upload: async (name: string) => {
+            files.add(`${bucket}/${name}`);
+            return { error: null };
+          },
+          remove: async (names: string[]) => {
+            if (failRemove) throw new Error('offline');
+            names.forEach((name) => files.delete(`${bucket}/${name}`));
+            return { error: null };
+          },
+        }),
+      },
+      rpc: async () => ({ data: writeError ? null : 'soup', error: writeError }),
+    };
+    return { store: new SupabaseRecipeStore(client as unknown as SupabaseClient), files };
+  }
+
+  it.each([
+    ['refused', '23514'],
+    // It may or may not have been written.
+    ['lost', ''],
+  ])('keeps the old files when the write is %s', async (_, code) => {
+    const { store, files } = stubbed({ writeError: { code } });
+
+    expect(await store.update('soup', recipe, null)).toEqual({ ok: false });
+    expect([...files].sort()).toEqual(OLD_FILES);
+    expect(await store.update('soup', recipe, photo)).toEqual({ ok: false });
+    expect([...files]).toEqual(expect.arrayContaining(OLD_FILES));
+  });
+
+  it('changes nothing when the old files cannot be looked up', async () => {
+    const { store, files } = stubbed({ failRead: true });
+
+    expect(await store.update('soup', recipe, photo)).toEqual({ ok: false });
+    expect([...files].sort()).toEqual(OLD_FILES);
+  });
+
+  it('still succeeds when only deleting them fails', async () => {
+    const { store } = stubbed({ failRemove: true });
+
+    expect(await store.update('soup', recipe, photo)).toEqual({ ok: true, slug: 'soup' });
+    expect(await store.update('soup', recipe, null)).toEqual({ ok: true, slug: 'soup' });
+    expect(await store.deleteForever('soup')).toBe(true);
+  });
+});
