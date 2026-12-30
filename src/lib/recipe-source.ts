@@ -1,3 +1,5 @@
+import type { CropRect } from './photo-crop';
+
 // A Tag as rendered: its canonical Slug alongside the display name stored for it.
 export interface TagWithName {
   slug: string;
@@ -14,7 +16,10 @@ export interface Recipe {
   cookMinutes: number | null;
   servings: number | null;
   notes: string | null;
+  // The cropped Hero Photo's path without its size suffix; the three are all set or all null.
   heroPath: string | null;
+  heroOriginalPath: string | null;
+  heroCrop: CropRect | null;
   status: 'draft' | 'published';
   archivedAt: string | null;
   createdAt: string;

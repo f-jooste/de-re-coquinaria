@@ -1,9 +1,10 @@
 import { meetsPasswordRules } from './password-rules';
+import { croppedFile, newPhotoPaths, ORIGINAL_BUCKET, PHOTO_BUCKET } from './photo-files';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import type { Recipe, TagWithName } from './recipe-source';
 import type {
-  EmailLink, LogInResult, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
+  EmailLink, LogInResult, NewPhoto, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
 } from './recipe-store';
 
 export interface AdminAccount {
@@ -19,6 +20,8 @@ export class InMemoryRecipeStore implements RecipeStore {
   // Read by tests to see what ended up stored.
   readonly recipes: Recipe[] = [];
   readonly resetRequests: string[] = [];
+  // Photo files, keyed "bucket/name".
+  readonly files = new Map<string, Blob>();
   private readonly tagNames = new Map<string, string>();
 
   private readonly accounts: AdminAccount[];
@@ -91,7 +94,7 @@ export class InMemoryRecipeStore implements RecipeStore {
     return sortNewestFirst(this.recipes.filter((recipe) => recipe.archivedAt === null));
   }
 
-  async save(recipe: NewRecipe): Promise<SaveResult> {
+  async save(recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult> {
     if (!this.loggedIn) return { ok: false };
 
     const base = recipeSlug(recipe.title);
@@ -101,16 +104,18 @@ export class InMemoryRecipeStore implements RecipeStore {
     const tags = this.keepTagNames(recipe.tags);
 
     const now = new Date().toISOString();
-    this.recipes.push({ ...recipe, tags, slug, heroPath: null, archivedAt: null, createdAt: now, updatedAt: now });
+    const hero = photo ? this.storePhoto(photo) : { heroPath: null, heroOriginalPath: null, heroCrop: null };
+    this.recipes.push({ ...recipe, ...hero, tags, slug, archivedAt: null, createdAt: now, updatedAt: now });
     return { ok: true, slug };
   }
 
-  async update(slug: string, recipe: NewRecipe): Promise<SaveResult> {
+  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult> {
     const index = this.recipes.findIndex((r) => r.slug === slug);
     if (!this.loggedIn || index < 0) return { ok: false };
 
     const tags = this.keepTagNames(recipe.tags);
-    this.recipes[index] = { ...this.recipes[index], ...recipe, tags, updatedAt: new Date().toISOString() };
+    const hero = photo && this.storePhoto(photo);
+    this.recipes[index] = { ...this.recipes[index], ...recipe, ...hero, tags, updatedAt: new Date().toISOString() };
     return { ok: true, slug };
   }
 
@@ -138,6 +143,14 @@ export class InMemoryRecipeStore implements RecipeStore {
     if (index < 0) return false;
     this.recipes.splice(index, 1);
     return true;
+  }
+
+  private storePhoto({ large, small, original, crop }: NewPhoto) {
+    const { heroPath, heroOriginalPath } = newPhotoPaths();
+    this.files.set(`${PHOTO_BUCKET}/${croppedFile(heroPath, 1200)}`, large);
+    this.files.set(`${PHOTO_BUCKET}/${croppedFile(heroPath, 400)}`, small);
+    this.files.set(`${ORIGINAL_BUCKET}/${heroOriginalPath}`, original);
+    return { heroPath, heroOriginalPath, heroCrop: crop };
   }
 
   // Where the Recipe to change is; -1 if logged out, or none at this Slug is in that state.

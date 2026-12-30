@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
 import ArchivedBadge from './ArchivedBadge';
 import DraftBadge from './DraftBadge';
+import PhotoTile from './PhotoTile';
 import { categoryDisplayName } from '../lib/category-display-name';
 import { withBase } from '../lib/base-path';
-import { placeholderTile } from '../lib/placeholder-tile';
 import { parseRecipeLines, parseStepLines } from '../lib/recipe-lines';
 import type { Recipe } from '../lib/recipe-source';
 import { tickKeys } from '../lib/ticks';
@@ -19,7 +19,6 @@ interface Props {
 // The Recipe page body, from whatever Recipe it is handed: the static build and the browser share it.
 export default function RecipeView({ recipe, actions }: Props) {
   const breadcrumbCategorySlug = recipe.categories[0];
-  const tile = placeholderTile(recipe.title);
   const ingredientLines = parseRecipeLines(recipe.ingredients);
   const stepLines = parseStepLines(recipe.steps);
   const ingredientKeys = tickKeys('ingredient', recipe.ingredients);
@@ -84,9 +83,7 @@ export default function RecipeView({ recipe, actions }: Props) {
             </div>
           </div>
 
-          <div className="recipe-photo" style={{ background: tile.bg, color: tile.fg }}>
-            {tile.initial}
-          </div>
+          <PhotoTile recipe={recipe} width={1200} className="recipe-photo" />
         </div>
 
         <hr className="rule" />

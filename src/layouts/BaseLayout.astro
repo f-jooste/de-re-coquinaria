@@ -3,6 +3,7 @@ import '../styles/global.css';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import AddRecipeButton from '../components/AddRecipeButton';
+import { HIDE_FAILED_PHOTOS } from '../lib/hide-failed-photos';
 
 interface Props {
   title: string;
@@ -22,6 +23,7 @@ const { title, addButton = true } = Astro.props;
       rel="stylesheet"
     />
     <title>{title}</title>
+    <script is:inline set:html={HIDE_FAILED_PHOTOS}></script>
   </head>
   <body>
     <SiteHeader />

@@ -2,10 +2,11 @@ import { isAuthRetryableFetchError, isAuthSessionMissingError, type SupabaseClie
 import { createLinkClient, supabase } from './supabase-client';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
+import { croppedFile, newPhotoPaths, ORIGINAL_BUCKET, PHOTO_BUCKET } from './photo-files';
 import { RECIPE_COLUMNS, toRecipe, type RecipeRow } from './supabase-recipe-row';
 import type { Recipe } from './recipe-source';
 import type {
-  EmailLink, LogInResult, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
+  EmailLink, LogInResult, NewPhoto, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
 } from './recipe-store';
 
 // The session lives in the client's storage (localStorage in a browser), so it survives restarts.
@@ -121,12 +122,16 @@ export class SupabaseRecipeStore implements RecipeStore {
     return sortNewestFirst(data.map(toRecipe));
   }
 
-  async save(recipe: NewRecipe): Promise<SaveResult> {
-    return this.write('save_recipe', { recipe: { ...toPayload(recipe), slug: recipeSlug(recipe.title) } });
+  async save(recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult> {
+    return this.withPhoto(photo, (hero) =>
+      this.write('save_recipe', { recipe: { ...toPayload(recipe), ...hero, slug: recipeSlug(recipe.title) } }),
+    );
   }
 
-  async update(slug: string, recipe: NewRecipe): Promise<SaveResult> {
-    return this.write('update_recipe', { target_slug: slug, recipe: toPayload(recipe) });
+  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult> {
+    return this.withPhoto(photo, (hero) =>
+      this.write('update_recipe', { target_slug: slug, recipe: { ...toPayload(recipe), ...hero } }),
+    );
   }
 
   async getArchivedRecipes(): Promise<Recipe[]> {
@@ -171,12 +176,55 @@ export class SupabaseRecipeStore implements RecipeStore {
     return !error && data.length > 0;
   }
 
-  // Both database functions answer with the Recipe's Slug.
-  private async write(fn: string, args: object): Promise<SaveResult> {
+  // Uploads the photo's files, then writes the Recipe naming them; removes them again if it was not written.
+  private async withPhoto(
+    photo: NewPhoto | undefined,
+    write: (hero: object) => Promise<WriteResult>,
+  ): Promise<SaveResult> {
+    if (!photo) return (await write({})).result;
+
+    const { heroPath, heroOriginalPath } = newPhotoPaths();
+    const files = [
+      { bucket: PHOTO_BUCKET, name: croppedFile(heroPath, 1200), blob: photo.large },
+      { bucket: PHOTO_BUCKET, name: croppedFile(heroPath, 400), blob: photo.small },
+      { bucket: ORIGINAL_BUCKET, name: heroOriginalPath, blob: photo.original },
+    ];
+    // All settled before any removal, so none lands after it.
+    const uploads = await Promise.allSettled(
+      files.map(async ({ bucket, name, blob }) => {
+        const { error } = await this.client.storage
+          .from(bucket)
+          .upload(name, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+        if (error) throw error;
+      }),
+    );
+    const removeFiles = () =>
+      Promise.allSettled(files.map(({ bucket, name }) => this.client.storage.from(bucket).remove([name])));
+
+    if (uploads.some((upload) => upload.status === 'rejected')) {
+      await removeFiles();
+      return { ok: false };
+    }
+    const { result, refused } = await write({
+      hero_path: heroPath,
+      hero_original_path: heroOriginalPath,
+      hero_crop: photo.crop,
+    });
+    if (refused) await removeFiles();
+    return result;
+  }
+
+  // Both database functions answer with the Recipe's Slug. `refused` means it was certainly not written:
+  // an error without a code is a lost answer, and the write may have happened.
+  private async write(fn: string, args: object): Promise<WriteResult> {
     const { data, error } = await this.client.rpc(fn, args);
-    return error ? { ok: false } : { ok: true, slug: data as string };
+    return error
+      ? { result: { ok: false }, refused: Boolean(error.code) }
+      : { result: { ok: true, slug: data as string }, refused: false };
   }
 }
+
+type WriteResult = { result: SaveResult; refused: boolean };
 
 const toPayload = (recipe: NewRecipe) => ({
   title: recipe.title,

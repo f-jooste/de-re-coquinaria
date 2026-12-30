@@ -1,11 +1,4 @@
-.card-photo {
-  height: 160px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: 'Young Serif', Georgia, serif;
-  font-size: 80px;
-}
+.card-photo { font-size: 80px }
 .card-body { padding: 16px; display: flex; flex-direction: column; gap: 10px }
 .card-title { font-weight: 700; font-size: 19px; line-height: 1.25 }
 .card-tags { display: flex; gap: 6px; flex-wrap: wrap }

@@ -1,7 +1,7 @@
 import { createClient, type SupportedStorage } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import { SupabaseRecipeStore } from '../../src/lib/supabase-recipe-store';
-import { describeRecipeStoreArchive, describeRecipeStoreSave, describeRecipeStoreSession, describeRecipeStoreSetPassword } from '../../src/lib/testing/recipe-store-contract';
+import { describeRecipeStoreArchive, describeRecipeStorePhotos, describeRecipeStoreSave, describeRecipeStoreSession, describeRecipeStoreSetPassword } from '../../src/lib/testing/recipe-store-contract';
 import type { EmailLink } from '../../src/lib/recipe-store';
 import { anonClient, ANON_KEY, API_URL, serviceClient, testPassword } from './harness';
 
@@ -33,6 +33,30 @@ const setUp = async () => ({ store: storeOn(memoryStorage()), ...(await createAd
 describeRecipeStoreSession('SupabaseRecipeStore', setUp);
 describeRecipeStoreSave('SupabaseRecipeStore', setUp);
 describeRecipeStoreArchive('SupabaseRecipeStore', setUp);
+describeRecipeStorePhotos('SupabaseRecipeStore', async () => {
+  const under = await setUp();
+  return {
+    ...under,
+    listFiles: async () => {
+      const lists = await Promise.all(
+        BUCKETS.map(async (bucket) => {
+          const { data, error } = await serviceClient().storage.from(bucket).list('', { limit: 1000 });
+          if (error) throw error;
+          return data.map((file) => `${bucket}/${file.name}`);
+        }),
+      );
+      return lists.flat().sort();
+    },
+    readFile: async (file) => {
+      const [bucket, name] = file.split('/');
+      const { data, error } = await serviceClient().storage.from(bucket).download(name);
+      if (error) throw error;
+      return data.text();
+    },
+  };
+});
+
+const BUCKETS = ['recipe-photos', 'recipe-originals'];
 
 // Made with the admin API, as CI runs local Supabase without its mail catcher.
 async function issueLink(email: string, type: EmailLink['type']): Promise<EmailLink> {

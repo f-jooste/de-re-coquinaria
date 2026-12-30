@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createContainer } from '../../../lib/testing/astro-container';
 import RecipePage from '../[slug].astro';
 import { makeRecipe } from '../../../lib/testing/recipe-fixture';
+import { HIDE_FAILED_PHOTOS } from '../../../lib/hide-failed-photos';
 import { placeholderTile } from '../../../lib/placeholder-tile';
 import { InMemoryRecipeSource } from '../../../lib/in-memory-recipe-source';
 
@@ -107,4 +108,11 @@ describe('Recipe page', () => {
     expect(html).toContain('>M<');
   });
 
+  it('shows the Hero Photo, described by the title, with the script that hides it if it fails', async () => {
+    const { html } = await renderRecipe({
+      title: 'Miso salmon', heroPath: 'abc', heroOriginalPath: 'def.jpg', heroCrop: { x: 0, y: 0, width: 1, height: 1 },
+    });
+    expect(html).toMatch(/<img[^>]*src="[^"]*\/recipe-photos\/abc-1200\.jpg"[^>]*alt="Miso salmon"/);
+    expect(html).toContain(HIDE_FAILED_PHOTOS);
+  });
 });

@@ -1,8 +1,9 @@
+import type { CropRect } from './photo-crop';
 import { tagDisplayName } from './tags';
 import type { Recipe } from './recipe-source';
 
 export const RECIPE_COLUMNS =
-  'slug,title,ingredients,steps,prep_minutes,cook_minutes,servings,notes,hero_path,status,archived_at,created_at,updated_at,recipe_categories(category_slug),recipe_tags(tags(slug,name))';
+  'slug,title,ingredients,steps,prep_minutes,cook_minutes,servings,notes,hero_path,hero_original_path,hero_crop,status,archived_at,created_at,updated_at,recipe_categories(category_slug),recipe_tags(tags(slug,name))';
 
 export interface RecipeRow {
   slug: string;
@@ -14,6 +15,8 @@ export interface RecipeRow {
   servings: number | null;
   notes: string | null;
   hero_path: string | null;
+  hero_original_path: string | null;
+  hero_crop: CropRect | null;
   status: 'draft' | 'published';
   archived_at: string | null;
   created_at: string;
@@ -35,6 +38,8 @@ export function toRecipe(row: RecipeRow): Recipe {
     servings: row.servings,
     notes: row.notes,
     heroPath: row.hero_path,
+    heroOriginalPath: row.hero_original_path,
+    heroCrop: row.hero_crop,
     status: row.status,
     archivedAt: row.archived_at,
     createdAt: row.created_at,

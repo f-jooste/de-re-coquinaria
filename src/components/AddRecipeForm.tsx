@@ -1,4 +1,5 @@
 import { withBase } from '../lib/base-path';
+import type { PhotoDecoder } from '../lib/hero-photo';
 import { emptyRecipeForm } from '../lib/recipe-form';
 import type { RecipeStore } from '../lib/recipe-store';
 import { getRecipeStore } from '../lib/recipe-store-instance';
@@ -9,9 +10,10 @@ interface Props {
   categories: FormCategory[];
   store?: RecipeStore;
   navigate?: (url: string) => void;
+  decodePhoto?: PhotoDecoder;
 }
 
-export default function AddRecipeForm({ categories, store = getRecipeStore(), navigate }: Props) {
+export default function AddRecipeForm({ categories, store = getRecipeStore(), navigate, decodePhoto }: Props) {
   const loggedIn = useLoggedIn(store);
 
   return (
@@ -19,7 +21,8 @@ export default function AddRecipeForm({ categories, store = getRecipeStore(), na
       categories={categories}
       initial={emptyRecipeForm}
       actions={[{ label: 'Publish', status: 'published' }, { label: 'Save draft', status: 'draft' }]}
-      save={(recipe) => store.save(recipe)}
+      save={(recipe, photo) => store.save(recipe, photo)}
+      decodePhoto={decodePhoto}
       loggedIn={loggedIn}
       loggedOut={
         <p>

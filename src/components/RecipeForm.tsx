@@ -1,9 +1,12 @@
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { withBase } from '../lib/base-path';
+import { decodePhotoInBrowser } from '../lib/browser-photo-decoder';
+import type { PhotoDecoder } from '../lib/hero-photo';
 import { insertAtCursor } from '../lib/insert-at-cursor';
 import { parseRecipeForm, type RecipeFormFields } from '../lib/recipe-form';
 import type { CategoryDefinition } from '../lib/recipe-source';
-import type { NewRecipe, SaveResult } from '../lib/recipe-store';
+import type { NewPhoto, NewRecipe, SaveResult } from '../lib/recipe-store';
+import PhotoField, { usePickedPhoto } from './PhotoField';
 import './RecipeForm.css';
 
 export type FormCategory = Pick<CategoryDefinition, 'slug' | 'name'>;
@@ -18,7 +21,10 @@ interface Props {
   initial: RecipeFormFields;
   // The first is what Enter does.
   actions: [SaveAction, SaveAction];
-  save: (recipe: NewRecipe) => Promise<SaveResult>;
+  save: (recipe: NewRecipe, photo?: NewPhoto) => Promise<SaveResult>;
+  // False where the Recipe already has one.
+  offerPhoto?: boolean;
+  decodePhoto?: PhotoDecoder;
   loggedIn: boolean | null;
   // Stands in for an untouched form when nobody is logged in.
   loggedOut: ReactNode;
@@ -31,11 +37,15 @@ type TextField = Exclude<keyof RecipeFormFields, 'categories'>;
 const openPage = (url: string) => window.location.replace(url);
 
 // The form behind both adding and editing a Recipe.
-export default function RecipeForm({ categories, initial, actions, save, loggedIn, loggedOut, navigate = openPage }: Props) {
+export default function RecipeForm({ categories, initial, actions, save, loggedIn, loggedOut,
+  offerPhoto = true, decodePhoto = decodePhotoInBrowser, navigate = openPage,
+}: Props) {
   const [untouched] = useState(initial);
   const [fields, setFields] = useState(untouched);
   const [problems, setProblems] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
+  const picked = usePickedPhoto(decodePhoto);
+  const busy = pending || picked.preparing;
 
   const bind = (name: TextField) => ({
     id: name,
@@ -68,6 +78,8 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
   }
 
   async function submit(status: NewRecipe['status']) {
+    // Enter gets past a disabled button.
+    if (busy) return;
     const parsed = parseRecipeForm(fields, status);
     if (!parsed.ok) {
       setProblems(parsed.problems);
@@ -75,10 +87,11 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
     }
     setProblems([]);
     setPending(true);
-    const result = await save(parsed.recipe).catch(() => ({ ok: false }) as const);
+    const result = await save(parsed.recipe, picked.photo).catch(() => ({ ok: false }) as const);
     if (!result.ok) {
       setPending(false);
-      setProblems(['Could not save. Your text is still here: check your connection and try again.']);
+      const kept = picked.photo ? 'text and photo are' : 'text is';
+      setProblems([`Could not save. Your ${kept} still here: check your connection and try again.`]);
       return;
     }
     // Still pending, so a second tap cannot save twice while the page loads.
@@ -93,7 +106,7 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
   }
 
   // A failed save must not unmount the typed text, even if the session lapsed; hence only an untouched form is replaced.
-  if (!loggedIn && fields === untouched) return loggedIn === null ? null : loggedOut;
+  if (!loggedIn && fields === untouched && !picked.photo && !picked.preparing) return loggedIn === null ? null : loggedOut;
 
   return (
     <form className="recipe-form" method="post" noValidate onSubmit={handleSubmit}>
@@ -148,16 +161,17 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
         <textarea {...bind('notes')} rows={3} />
         {degreeButton('notes', 'Notes')}
       </div>
+      {offerPhoto && <PhotoField picked={picked} />}
       {problems.length > 0 && (
         <div className="err" role="alert">
           {problems.map((problem) => <p key={problem}>{problem}</p>)}
         </div>
       )}
       <div className="recipe-form-actions">
-        <button type="submit" className="btn btn-primary" disabled={pending}>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
           {primary.label}
         </button>
-        <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => void submit(secondary.status)}>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void submit(secondary.status)}>
           {secondary.label}
         </button>
       </div>

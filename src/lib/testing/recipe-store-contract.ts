@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { EmailLink, NewRecipe, RecipeStore } from '../recipe-store';
+import type { Recipe } from '../recipe-source';
+import type { EmailLink, NewPhoto, NewRecipe, RecipeStore } from '../recipe-store';
 
 export interface StoreUnderTest {
   store: RecipeStore;
@@ -206,6 +207,107 @@ export function describeRecipeStoreArchive(name: string, setUp: () => Promise<St
       expect(await store.deleteForever(slug)).toBe(false);
       await store.logIn(email, password);
       expect((await store.getRecipeBySlug(slug))?.archivedAt).not.toBeNull();
+    });
+  });
+}
+
+export interface PhotoStoreUnderTest extends StoreUnderTest {
+  // Every stored file, as "bucket/name", and the text of one.
+  listFiles: () => Promise<string[]>;
+  readFile: (file: string) => Promise<string>;
+}
+
+// Hero Photo behaviour every RecipeStore must share.
+export function describeRecipeStorePhotos(name: string, setUp: () => Promise<PhotoStoreUnderTest>) {
+  describe(`${name}: Hero Photo`, () => {
+    const recipe = (title: string): NewRecipe => ({
+      title: `${title} ${crypto.randomUUID().slice(0, 8)}`,
+      ingredients: ['x'],
+      steps: ['y'],
+      categories: ['dinner'],
+      tags: [],
+      prepMinutes: null,
+      cookMinutes: null,
+      servings: null,
+      notes: null,
+      status: 'published',
+    });
+    const jpeg = (text: string) => new Blob([text], { type: 'image/jpeg' });
+    const photo = (label: string): NewPhoto => ({
+      large: jpeg(`${label} large`),
+      small: jpeg(`${label} small`),
+      original: jpeg(`${label} original`),
+      crop: { x: 0.125, y: 0, width: 0.75, height: 1 },
+    });
+
+    async function loggedIn() {
+      const under = await setUp();
+      await under.store.logIn(under.email, under.password);
+      return under;
+    }
+
+    async function savedRecipe({ store }: PhotoStoreUnderTest, draft: NewRecipe, added?: NewPhoto) {
+      const result = await store.save(draft, added);
+      if (!result.ok) throw new Error('save failed');
+      return (await store.getRecipeBySlug(result.slug))!;
+    }
+
+    // The Recipe names these three files, and they hold what was given.
+    async function expectStored({ readFile }: PhotoStoreUnderTest, stored: Recipe, label: string) {
+      expect(stored.heroCrop).toEqual(photo(label).crop);
+      expect(await readFile(`recipe-photos/${stored.heroPath}-1200.jpg`)).toBe(`${label} large`);
+      expect(await readFile(`recipe-photos/${stored.heroPath}-400.jpg`)).toBe(`${label} small`);
+      expect(await readFile(`recipe-originals/${stored.heroOriginalPath}`)).toBe(`${label} original`);
+    }
+
+    it('saves a Recipe without a photo', async () => {
+      const under = await loggedIn();
+      expect(await savedRecipe(under, recipe('Plain'))).toMatchObject({ heroPath: null, heroOriginalPath: null, heroCrop: null });
+    });
+
+    it('stores the crops, the original and the crop rectangle, under names never used twice', async () => {
+      const under = await loggedIn();
+
+      const first = await savedRecipe(under, recipe('One'), photo('one'));
+      const second = await savedRecipe(under, recipe('Two'), photo('two'));
+
+      await expectStored(under, first, 'one');
+      await expectStored(under, second, 'two');
+      expect(second.heroPath).not.toBe(first.heroPath);
+      expect(second.heroOriginalPath).not.toBe(first.heroOriginalPath);
+    });
+
+    it('adds a photo on update, and keeps it through an update without one', async () => {
+      const under = await loggedIn();
+      const draft = recipe('Later');
+      const { slug } = await savedRecipe(under, draft);
+
+      expect(await under.store.update(slug, draft, photo('added'))).toEqual({ ok: true, slug });
+      const added = (await under.store.getRecipeBySlug(slug))!;
+      await expectStored(under, added, 'added');
+
+      await under.store.update(slug, { ...draft, notes: 'Changed.' });
+      expect(await under.store.getRecipeBySlug(slug)).toMatchObject({
+        notes: 'Changed.', heroPath: added.heroPath, heroOriginalPath: added.heroOriginalPath, heroCrop: added.heroCrop,
+      });
+    });
+
+    it('leaves no files behind when the Recipe cannot be written', async () => {
+      const under = await loggedIn();
+      const before = await under.listFiles();
+
+      expect(await under.store.update(`no-such-${crypto.randomUUID()}`, recipe('Lost'), photo('lost'))).toEqual({ ok: false });
+
+      expect(await under.listFiles()).toEqual(before);
+    });
+
+    it('stores nothing when logged out', async () => {
+      const under = await setUp();
+      const before = await under.listFiles();
+
+      expect(await under.store.save(recipe('Nobody'), photo('nobody'))).toEqual({ ok: false });
+
+      expect(await under.listFiles()).toEqual(before);
     });
   });
 }

@@ -1,3 +1,4 @@
+import type { CropRect } from './photo-crop';
 import type { Recipe } from './recipe-source';
 
 export type LogInResult = 'ok' | 'wrong-credentials' | 'unavailable';
@@ -19,6 +20,14 @@ export type NewRecipe = Pick<
   | 'prepMinutes' | 'cookMinutes' | 'servings' | 'notes' | 'status'
 >;
 
+// A Hero Photo ready to store, all JPEG: the 4:3 crop at both sizes, the full frame, and where the crop sits in it.
+export interface NewPhoto {
+  large: Blob;
+  small: Blob;
+  original: Blob;
+  crop: CropRect;
+}
+
 export type SaveResult = { ok: true; slug: string } | { ok: false };
 
 // Everything an Admin does in the browser goes through this; UI code never calls Supabase directly.
@@ -39,9 +48,11 @@ export interface RecipeStore {
   // For a logged-in Admin: every Recipe not Archived, Drafts included, newest first. Throws if they cannot be read.
   getAllRecipes(): Promise<Recipe[]>;
   // Creates the Recipe with its Categories and Tags, all or nothing. An existing Tag keeps its name.
-  save(recipe: NewRecipe): Promise<SaveResult>;
+  // A failed save stores no Recipe, and removes the photo's files where it can.
+  save(recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult>;
   // Replaces every field of the Recipe at this Slug, all or nothing; the Slug never changes.
-  update(slug: string, recipe: NewRecipe): Promise<SaveResult>;
+  // Without a photo the Recipe keeps the one it has.
+  update(slug: string, recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult>;
   // For a logged-in Admin: every Archived Recipe, newest first. Throws if they cannot be read.
   getArchivedRecipes(): Promise<Recipe[]>;
   // The next three answer false if nothing changed.

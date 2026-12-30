@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { InMemoryRecipeStore } from './in-memory-recipe-store';
-import { describeRecipeStoreArchive, describeRecipeStoreSave, describeRecipeStoreSession, describeRecipeStoreSetPassword } from './testing/recipe-store-contract';
+import { describeRecipeStoreArchive, describeRecipeStorePhotos, describeRecipeStoreSave, describeRecipeStoreSession, describeRecipeStoreSetPassword } from './testing/recipe-store-contract';
 import { makeRecipe } from './testing/recipe-fixture';
 
 const setUp = async () => {
@@ -11,6 +11,14 @@ const setUp = async () => {
 describeRecipeStoreSession('InMemoryRecipeStore', setUp);
 describeRecipeStoreSave('InMemoryRecipeStore', setUp);
 describeRecipeStoreArchive('InMemoryRecipeStore', setUp);
+describeRecipeStorePhotos('InMemoryRecipeStore', async () => {
+  const under = await setUp();
+  return {
+    ...under,
+    listFiles: async () => [...under.store.files.keys()].sort(),
+    readFile: async (file) => under.store.files.get(file)!.text(),
+  };
+});
 describeRecipeStoreSetPassword('InMemoryRecipeStore', async () => {
   const under = await setUp();
   return { ...under, issueLink: async () => under.store.issueLink(under.email, 'recovery') };

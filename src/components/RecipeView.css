@@ -7,17 +7,7 @@
 .recipe-taxonomy { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
 .recipe-taxonomy-label { margin-right: 4px }
 .recipe-taxonomy-label-tags { margin: 0 4px 0 12px }
-.recipe-photo {
-  align-self: start;
-  border-radius: 24px;
-  overflow: hidden;
-  aspect-ratio: 4 / 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: 'Young Serif', Georgia, serif;
-  font-size: 140px;
-}
+.recipe-photo { align-self: start; border-radius: 24px; font-size: 140px }
 .btn.clear-ticks { align-self: flex-end }
 .recipe-section-title { font-size: 30px; margin-bottom: 20px }
 .recipe-notes {
