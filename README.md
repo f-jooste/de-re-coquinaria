@@ -11,7 +11,7 @@ Status: Recipes live in Supabase and Admins write them in the browser. No Hero P
 
 ## What's here
 
-A nightly build (03:00 SAST, also run on every push to `main`) reads every Published Recipe
+A nightly build (started by Supabase at 03:00 SAST, also run on every push to `main`) reads every Published Recipe
 from Supabase and renders static pages: one per Recipe, plus the Category, Tag, home,
 all-Recipes and 404 pages. It deploys to GitHub Pages. Search runs client-side against a
 Fuse.js index built from the same data. Every internal link goes through the base-path helper
@@ -70,6 +70,24 @@ The database tests need Docker:
 npx supabase start
 npm run test:rls
 ```
+
+## Nightly build trigger
+
+At 03:00 SAST Supabase (`pg_cron` and `pg_net`) starts the Build workflow on `main`. It then checks
+every 5 minutes until that night has a successful build, and triggers again if nothing is queued or
+running. It gives up after 3 failed builds. Why:
+[ADR 0006](docs/adr/0006-supabase-triggers-the-nightly-build.md).
+
+Setup, once, for the hosted project:
+
+1. In GitHub, create a fine-grained personal access token for this repository only, with the
+   Actions permission set to read and write, and no expiry. There are no alerts, so an expired
+   token would go unnoticed.
+2. In the Supabase SQL editor, store it in Vault under the name `github_actions_token`:
+   `select vault.create_secret('<token>', 'github_actions_token');`
+3. Apply `supabase/migrations/20261231000000_nightly_build_trigger.sql` to the project.
+
+A database without the token, such as a local or CI one, sends nothing.
 
 ## File structure
 
