@@ -154,6 +154,22 @@ describe('EditRecipeForm', () => {
     expect(store.recipes[0].status).toBe('draft');
   });
 
+  it('keeps Recipe Links as they were written', async () => {
+    const store = await makeStore();
+    const lines = {
+      ingredients: ['2 tbsp [green sauce](salsa-verde)'],
+      steps: ['Serve with [rice](gone).'],
+      notes: 'See [tacos](tacos).',
+    };
+    store.recipes[0] = { ...store.recipes[0], ...lines };
+    const navigate = await renderEdit(store);
+
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0]).toMatchObject(lines);
+  });
+
   it('keeps the typed text when the save fails', async () => {
     const store = await makeStore();
     store.update = async () => Promise.reject(new Error('offline'));

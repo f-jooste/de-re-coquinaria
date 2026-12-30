@@ -8,7 +8,7 @@ describe('buildRecipeRoutes', () => {
   it("derives a Recipe's route from its stored Slug, independent of its title", () => {
     const recipe = makeRecipe({ slug: 'a-very-different-slug', title: 'Totally Different Title Entirely' });
     const routes = buildRecipeRoutes(new InMemoryRecipeSource([recipe]));
-    expect(routes).toEqual([{ params: { slug: 'a-very-different-slug' }, props: { recipe } }]);
+    expect(routes).toEqual([{ params: { slug: 'a-very-different-slug' }, props: { recipe, openable: ['a-very-different-slug'] } }]);
   });
 
   it('produces no route for a Draft Recipe', () => {

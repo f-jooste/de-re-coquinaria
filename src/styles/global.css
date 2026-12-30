@@ -73,6 +73,7 @@ ul.ing li.ing-h:first-child { padding-top: 0 }
 ul.ing .tick { margin: -8px 0 }
 .tick input { width: 24px; height: 24px; margin: 0; accent-color: var(--color-ink); cursor: pointer }
 li.ticked .line-text { color: var(--color-muted); text-decoration: line-through }
+li.ticked .line-text a { color: inherit }
 
 @media (max-width: 820px) {
   .wrap { padding: 0 16px }

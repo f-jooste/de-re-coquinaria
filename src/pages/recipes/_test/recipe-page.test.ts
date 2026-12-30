@@ -5,15 +5,20 @@ import { makeRecipe } from '../../../lib/testing/recipe-fixture';
 import { HIDE_FAILED_PHOTOS } from '../../../lib/hide-failed-photos';
 import { placeholderTile } from '../../../lib/placeholder-tile';
 import { InMemoryRecipeSource } from '../../../lib/in-memory-recipe-source';
+import { buildRecipeRoutes } from '../../../lib/recipe-routes';
+import type { Recipe } from '../../../lib/recipe-source';
+import { withBase } from '../../../lib/base-path';
 
 // Renders the page against a second, in-memory RecipeSource — the one test seam this
 // milestone establishes — never against a JSON file.
 
-async function renderRecipe(overrides: Parameters<typeof makeRecipe>[0] = {}) {
+async function renderRecipe(overrides: Parameters<typeof makeRecipe>[0] = {}, others: Recipe[] = []) {
   const fixture = makeRecipe(overrides);
-  const recipe = new InMemoryRecipeSource([fixture]).getRecipeBySlug(fixture.slug)!;
+  const routes = buildRecipeRoutes(new InMemoryRecipeSource([fixture, ...others]));
+  const { props } = routes.find((route) => route.params.slug === fixture.slug)!;
+  const { recipe } = props;
   const container = await createContainer();
-  const page = await container.renderToString(RecipePage, { props: { recipe } });
+  const page = await container.renderToString(RecipePage, { props });
   // Drop the island wrapper: the props it serialises must not satisfy assertions about what is shown.
   const html = page.replace(/<astro-island [^>]*>|<\/astro-island>|<!-- -->/g, '');
   return { html, recipe };
@@ -114,5 +119,17 @@ describe('Recipe page', () => {
     });
     expect(html).toMatch(/<img[^>]*src="[^"]*\/recipe-photos\/abc-1200\.jpg"[^>]*alt="Miso salmon"/);
     expect(html).toContain(HIDE_FAILED_PHOTOS);
+  });
+
+  it('links only to Published, non-Archived Recipes, showing other targets as plain words', async () => {
+    const others = [
+      makeRecipe({ slug: 'salsa' }),
+      makeRecipe({ slug: 'draft', status: 'draft' }),
+      makeRecipe({ slug: 'archived', archivedAt: '2026-01-01T00:00:00.000Z' }),
+    ];
+    const { html } = await renderRecipe({ notes: 'With [salsa](salsa), [soup](draft), [stew](archived) or [bread](gone).' }, others);
+
+    const notes = html.match(/<p class="recipe-notes-text"[^>]*>(.*?)<\/p>/)![1];
+    expect(notes).toBe(`With <a href="${withBase('/recipes/salsa/')}">salsa</a>, soup, stew or bread.`);
   });
 });
