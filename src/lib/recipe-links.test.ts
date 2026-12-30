@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRecipeLinks, plainText } from './recipe-links';
+import { parseRecipeLinks, plainText, recipeLink } from './recipe-links';
 
 describe('parseRecipeLinks', () => {
   it('splits a line into words and the Recipe Links among them', () => {
@@ -33,5 +33,15 @@ describe('parseRecipeLinks', () => {
 describe('plainText', () => {
   it('keeps the words of each Recipe Link and drops the markup', () => {
     expect(plainText('2 tbsp [green sauce](salsa-verde) [optional]')).toBe('2 tbsp green sauce [optional]');
+  });
+});
+
+describe('recipeLink', () => {
+  it.each([
+    ['Miso glaze', 'Miso glaze'],
+    ['Bread [no knead]', 'Bread (no knead)'],
+    ['] Odd [', ') Odd ('],
+  ])('writes a working link to "%s"', (title, words) => {
+    expect(parseRecipeLinks(recipeLink(title, 'bread'))).toEqual([{ text: words, slug: 'bread' }]);
   });
 });

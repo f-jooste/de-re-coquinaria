@@ -67,6 +67,7 @@ export default function EditRecipeForm({ categories, store = getRecipeStore(), n
       initial={toRecipeForm(recipe)}
       actions={ACTIONS[recipe.status]}
       save={(changed, photo) => store.update(recipe.slug, changed, photo)}
+      loadLinkable={async () => (await store.getAllRecipes()).filter((other) => other.slug !== recipe.slug)}
       offerPhoto={recipe.heroPath === null}
       decodePhoto={decodePhoto}
       loggedIn={loggedIn}

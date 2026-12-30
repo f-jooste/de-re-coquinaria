@@ -24,3 +24,8 @@ export function parseRecipeLinks(line: string): LinePart[] {
 export function plainText(line: string): string {
   return parseRecipeLinks(line).map((part) => part.text).join('');
 }
+
+// The words cannot hold square brackets, so any in the title become round ones.
+export function recipeLink(title: string, slug: string): string {
+  return `[${title.replaceAll('[', '(').replaceAll(']', ')')}](${slug})`;
+}

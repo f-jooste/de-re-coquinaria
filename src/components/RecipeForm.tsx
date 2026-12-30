@@ -4,9 +4,11 @@ import { decodePhotoInBrowser } from '../lib/browser-photo-decoder';
 import type { PhotoDecoder } from '../lib/hero-photo';
 import { insertAtCursor } from '../lib/insert-at-cursor';
 import { parseRecipeForm, type RecipeFormFields } from '../lib/recipe-form';
+import { recipeLink } from '../lib/recipe-links';
 import type { CategoryDefinition } from '../lib/recipe-source';
 import type { NewPhoto, NewRecipe, SaveResult } from '../lib/recipe-store';
 import PhotoField, { usePickedPhoto } from './PhotoField';
+import RecipeLinkPicker, { type LoadRecipes } from './RecipeLinkPicker';
 import './RecipeForm.css';
 
 export type FormCategory = Pick<CategoryDefinition, 'slug' | 'name'>;
@@ -22,6 +24,8 @@ interface Props {
   // The first is what Enter does.
   actions: [SaveAction, SaveAction];
   save: (recipe: NewRecipe, photo?: NewPhoto) => Promise<SaveResult>;
+  // The Recipes a Recipe Link can be made to.
+  loadLinkable: LoadRecipes;
   // False where the Recipe already has one.
   offerPhoto?: boolean;
   decodePhoto?: PhotoDecoder;
@@ -32,12 +36,14 @@ interface Props {
 }
 
 type TextField = Exclude<keyof RecipeFormFields, 'categories'>;
+// The multi-line ones, which have tools below them.
+type LineField = 'ingredients' | 'steps' | 'notes';
 
 // Replaces the history entry, so Back from the Recipe does not return to a spent form.
 const openPage = (url: string) => window.location.replace(url);
 
 // The form behind both adding and editing a Recipe.
-export default function RecipeForm({ categories, initial, actions, save, loggedIn, loggedOut,
+export default function RecipeForm({ categories, initial, actions, save, loadLinkable, loggedIn, loggedOut,
   offerPhoto = true, decodePhoto = decodePhotoInBrowser, navigate = openPage,
 }: Props) {
   const [untouched] = useState(initial);
@@ -46,6 +52,7 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
   const [pending, setPending] = useState(false);
   const picked = usePickedPhoto(decodePhoto);
   const busy = pending || picked.preparing;
+  const [linking, setLinking] = useState<LineField | null>(null);
 
   const bind = (name: TextField) => ({
     id: name,
@@ -55,17 +62,40 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
     onChange: (event: { target: { value: string } }) => setFields((f) => ({ ...f, [name]: event.target.value })),
   });
 
-  function degreeButton(name: 'steps' | 'notes', label: string) {
+  function insert(field: HTMLTextAreaElement, text: string) {
+    const value = insertAtCursor(field, text);
+    setFields((f) => ({ ...f, [field.name]: value }));
+  }
+
+  const fieldOf = (element: HTMLElement, name: LineField) =>
+    element.closest('form')!.elements.namedItem(name) as HTMLTextAreaElement;
+
+  function tools(name: LineField, label: string, { degrees = false } = {}) {
+    const open = linking === name;
+    const toggleId = `link-${name}`;
+    const close = () => {
+      setLinking(null);
+      document.getElementById(toggleId)?.focus();
+    };
     return (
       <div className="recipe-form-tools">
-        <button type="button" className="chip chip-lg" aria-label={`Insert °C in ${label}`}
-          onClick={(event) => {
-            const field = event.currentTarget.form!.elements.namedItem(name) as HTMLTextAreaElement;
-            const value = insertAtCursor(field, '°C');
-            setFields((f) => ({ ...f, [name]: value }));
-          }}>
-          °C
+        {degrees && (
+          <button type="button" className="chip chip-lg" aria-label={`Insert °C in ${label}`}
+            onClick={(event) => insert(fieldOf(event.currentTarget, name), '°C')}>
+            °C
+          </button>
+        )}
+        <button type="button" id={toggleId} className="chip chip-lg" aria-label={`Link Recipe in ${label}`}
+          aria-expanded={open} onClick={() => (open ? close() : setLinking(name))}>
+          Link Recipe
         </button>
+        {open && (
+          <RecipeLinkPicker label={label} load={loadLinkable} onClose={close}
+            onPick={(recipe) => {
+              insert(document.getElementById(name) as HTMLTextAreaElement, recipeLink(recipe.title, recipe.slug));
+              setLinking(null);
+            }} />
+        )}
       </div>
     );
   }
@@ -118,12 +148,13 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
         <label className="label" htmlFor="ingredients">Ingredients <span className="req">*</span></label>
         <p className="hint">One per line. End a line with “:” to make it a sub-heading.</p>
         <textarea {...bind('ingredients')} rows={8} />
+        {tools('ingredients', 'Ingredients')}
       </div>
       <div>
         <label className="label" htmlFor="steps">Steps <span className="req">*</span></label>
         <p className="hint">One per line. End a line with “:” to make it a sub-heading.</p>
         <textarea {...bind('steps')} rows={8} />
-        {degreeButton('steps', 'Steps')}
+        {tools('steps', 'Steps', { degrees: true })}
       </div>
       <fieldset className="recipe-form-categories">
         <legend className="label">Categories <span className="req">*</span></legend>
@@ -159,7 +190,7 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
       <div>
         <label className="label" htmlFor="notes">Notes</label>
         <textarea {...bind('notes')} rows={3} />
-        {degreeButton('notes', 'Notes')}
+        {tools('notes', 'Notes', { degrees: true })}
       </div>
       {offerPhoto && <PhotoField picked={picked} />}
       {problems.length > 0 && (

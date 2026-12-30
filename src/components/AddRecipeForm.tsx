@@ -22,6 +22,7 @@ export default function AddRecipeForm({ categories, store = getRecipeStore(), na
       initial={emptyRecipeForm}
       actions={[{ label: 'Publish', status: 'published' }, { label: 'Save draft', status: 'draft' }]}
       save={(recipe, photo) => store.save(recipe, photo)}
+      loadLinkable={() => store.getAllRecipes()}
       decodePhoto={decodePhoto}
       loggedIn={loggedIn}
       loggedOut={
