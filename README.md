@@ -44,8 +44,13 @@ the hosted project. Admin accounts are created in the Supabase dashboard. Email 
 `supabase/templates/` and are copied into the dashboard by hand, with sender name "De Re Coquinaria". Schema changes are in `supabase/migrations/` and must be applied to the
 hosted project by hand.
 
-The nightly build's reads keep the Supabase project unpaused. The run then commits
-`.keepalive/last-build.txt`, so GitHub does not disable the schedule for repo inactivity.
+GitHub's own 03:00 SAST schedule runs hours late, so it is only a backup
+([ADR 0006](docs/adr/0006-supabase-triggers-the-nightly-build.md)). A scheduled run builds and
+deploys only if no build of `main` started since 03:00 SAST has succeeded, or if it can't tell.
+
+Each build's reads keep the Supabase project unpaused. Every scheduled run, whether or not it
+builds, commits `.keepalive/last-build.txt`, so GitHub does not disable the schedule for repo
+inactivity.
 
 ## Development
 

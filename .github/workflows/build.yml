@@ -1,7 +1,7 @@
 name: Build
 
 on:
-  # 01:00 UTC = 03:00 SAST (Africa/Johannesburg); South Africa has no daylight saving, so this never drifts.
+  # Backup only (ADR 0006): GitHub starts this hours late. 01:00 UTC = 03:00 SAST, no daylight saving.
   schedule:
     - cron: '0 1 * * *'
   workflow_dispatch:
@@ -20,7 +20,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Scheduled runs only: has a build of main started since 03:00 SAST already succeeded?
+  backup:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      built: ${{ steps.check.outputs.built }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The most recent 03:00 SAST is the most recent 01:00 UTC.
+          since="$(date -u -d '1 hour ago' +%F)T01:00:00Z"
+          count=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs" \
+            -f branch=main -f status=success -f "created=>=$since" --jq .total_count) || count=unknown
+          echo "Successful builds of main since $since: $count"
+          if [[ "$count" =~ ^[1-9][0-9]*$ ]]; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: backup
+    # Skipped only when the backup check found a build; push and dispatch runs skip that check.
+    if: ${{ !cancelled() && needs.backup.outputs.built != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,7 +65,8 @@ jobs:
 
   deploy:
     needs: build
-    if: github.ref == 'refs/heads/main'
+    # A status function is needed, or the skipped backup job would skip this one too.
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -49,10 +75,10 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-  # Scheduled commit keeps the schedule active (no repo-inactivity disable) and the Supabase project unpaused.
+  # Scheduled commit keeps the schedule active (no repo-inactivity disable), whether or not this run built.
   keepalive:
     needs: deploy
-    if: github.event_name == 'schedule'
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
