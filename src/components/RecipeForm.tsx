@@ -108,7 +108,7 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
       </div>
       <div>
         <label className="label" htmlFor="steps">Steps <span className="req">*</span></label>
-        <p className="hint">One per line.</p>
+        <p className="hint">One per line. End a line with “:” to make it a sub-heading.</p>
         <textarea {...bind('steps')} rows={8} />
         {degreeButton('steps', 'Steps')}
       </div>

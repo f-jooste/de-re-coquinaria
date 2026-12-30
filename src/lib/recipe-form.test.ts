@@ -54,6 +54,13 @@ describe('parseRecipeForm', () => {
     });
   });
 
+  it('does not count a sub-heading as a step', () => {
+    expect(parseRecipeForm({ ...filled, steps: 'For the sauce:  \nTo finish:' }, 'published')).toEqual({
+      ok: false,
+      problems: ['Add at least one step.'],
+    });
+  });
+
   it('names numbers that are not whole or are out of range', () => {
     expect(parseRecipeForm({ ...filled, prepMinutes: '1.5', cookMinutes: '40000', servings: '0' }, 'published')).toEqual({
       ok: false,

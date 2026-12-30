@@ -88,6 +88,25 @@ describe('EditRecipeForm', () => {
     expect(screen.getByRole('button', { name: 'Lunch' }).getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('explains the Sub-heading rule beside Steps', async () => {
+    await renderEdit(await makeStore());
+
+    const field = screen.getByLabelText(/^Steps/).parentElement!;
+    expect(field.textContent).toContain('End a line with “:” to make it a sub-heading.');
+  });
+
+  it('keeps step Sub-headings unchanged through an edit', async () => {
+    const store = await makeStore();
+    const steps = ['For the glaze:', 'Whisk.', 'To finish:', 'Grill.'];
+    store.recipes[0].steps = steps;
+    const navigate = await renderEdit(store);
+
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].steps).toEqual(steps);
+  });
+
   it('saves a rename at the same address and returns to it', async () => {
     const store = await makeStore();
     const navigate = await renderEdit(store);

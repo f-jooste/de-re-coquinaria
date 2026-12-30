@@ -1,4 +1,4 @@
-import { parseIngredientLines } from './ingredient-lines';
+import { parseRecipeLines } from './recipe-lines';
 import type { Recipe, TagWithName } from './recipe-source';
 import type { NewRecipe } from './recipe-store';
 import { tagSlug } from './tags';
@@ -65,10 +65,11 @@ export function parseRecipeForm(fields: RecipeFormFields, status: NewRecipe['sta
   const ingredients = lines(fields.ingredients);
   const steps = lines(fields.steps);
   const problems: string[] = [];
+  const onlySubHeadings = (list: string[]) => parseRecipeLines(list).every((line) => line.heading);
 
   if (!title) problems.push('Add a title.');
-  if (parseIngredientLines(ingredients).every((line) => line.heading)) problems.push('Add at least one ingredient.');
-  if (steps.length === 0) problems.push('Add at least one step.');
+  if (onlySubHeadings(ingredients)) problems.push('Add at least one ingredient.');
+  if (onlySubHeadings(steps)) problems.push('Add at least one step.');
   if (fields.categories.length === 0) problems.push('Pick at least one Category.');
 
   function optionalNumber(text: string, min: number, problem: string): number | null {

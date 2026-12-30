@@ -4,7 +4,7 @@ import DraftBadge from './DraftBadge';
 import { categoryDisplayName } from '../lib/category-display-name';
 import { withBase } from '../lib/base-path';
 import { placeholderTile } from '../lib/placeholder-tile';
-import { parseIngredientLines } from '../lib/ingredient-lines';
+import { parseRecipeLines, parseStepLines } from '../lib/recipe-lines';
 import type { Recipe } from '../lib/recipe-source';
 import './RecipeView.css';
 
@@ -18,7 +18,8 @@ interface Props {
 export default function RecipeView({ recipe, actions }: Props) {
   const breadcrumbCategorySlug = recipe.categories[0];
   const tile = placeholderTile(recipe.title);
-  const ingredientLines = parseIngredientLines(recipe.ingredients);
+  const ingredientLines = parseRecipeLines(recipe.ingredients);
+  const stepLines = parseStepLines(recipe.steps);
   const hasTimesOrServings = recipe.prepMinutes !== null || recipe.cookMinutes !== null || recipe.servings !== null;
 
   return (
@@ -90,8 +91,10 @@ export default function RecipeView({ recipe, actions }: Props) {
           <div>
             <h2 className="recipe-section-title">Steps</h2>
             <ol className="steps">
-              {recipe.steps.map((step, index) => (
-                <li key={index}><span>{step}</span></li>
+              {stepLines.map((line, index) => (
+                <li key={index} className={line.heading ? 'steps-h' : undefined} value={line.number ?? undefined}>
+                  <span>{line.text}</span>
+                </li>
               ))}
             </ol>
           </div>

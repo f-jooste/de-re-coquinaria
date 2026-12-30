@@ -57,6 +57,12 @@ describe('Recipe page', () => {
     expect(html).toContain('Third step.');
   });
 
+  it('renders a colon-suffixed step as a Sub-heading', async () => {
+    const { html } = await renderRecipe({ steps: ['For the sauce:', 'Blend.'] });
+    expect(html).toMatch(/<li class="steps-h"[^>]*><span[^>]*>For the sauce:<\/span>/);
+    expect(html).toMatch(/<li value="1"[^>]*><span[^>]*>Blend\.<\/span>/);
+  });
+
   it('omits the Notes section entirely when there are no Notes', async () => {
     const { html } = await renderRecipe({ notes: null });
     expect(html).not.toContain('Notes');
