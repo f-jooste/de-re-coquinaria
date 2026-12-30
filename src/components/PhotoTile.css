@@ -9,3 +9,5 @@
 }
 .photo-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
 .photo-tile img[data-failed] { display: none }
+/* Unseen over the letter; it only gives the tile its name. */
+.photo-tile-name { position: absolute; inset: 0 }

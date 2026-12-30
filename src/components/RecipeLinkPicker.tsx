@@ -15,14 +15,14 @@ interface Props {
 // The Recipes a Recipe Link can lead to, searchable by title.
 export default function RecipeLinkPicker({ label, load, onPick, onClose }: Props) {
   // As it was on opening, so that a re-rendered form does not read again.
-  const [read] = useState(() => load);
+  const [loadOnOpen] = useState(() => load);
   const [recipes, setRecipes] = useState<Recipe[]>();
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState('');
 
   useEffect(() => {
     let active = true;
-    read().then(
+    loadOnOpen().then(
       (found) => {
         if (active) setRecipes(found);
       },
@@ -33,7 +33,7 @@ export default function RecipeLinkPicker({ label, load, onPick, onClose }: Props
     return () => {
       active = false;
     };
-  }, [read]);
+  }, [loadOnOpen]);
 
   const wanted = query.trim().toLowerCase();
   const matches = recipes?.filter((recipe) => recipe.title.toLowerCase().includes(wanted));

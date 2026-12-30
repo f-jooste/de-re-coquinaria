@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { centreCrop, type CropRect } from '../lib/photo-crop';
+import { SMALL_PHOTO_WIDTH } from '../lib/photo-files';
 import { readPickedPhoto, renderCrop, type PhotoDecoder } from '../lib/hero-photo';
 import type { Recipe } from '../lib/recipe-source';
 import type { CroppedPhoto, NewPhoto } from '../lib/recipe-store';
@@ -79,7 +80,7 @@ export function usePickedPhoto(decode: PhotoDecoder) {
   }
 
   // What to save: a new photo or crop as the frame now shows it, null to remove the current one, undefined to leave it.
-  async function change(): Promise<NewPhoto | CroppedPhoto | null | undefined> {
+  async function photoToSave(): Promise<NewPhoto | CroppedPhoto | null | undefined> {
     if (!framing) return removed ? null : undefined;
     const { source, crop, original, from } = framing;
     if (from && sameCrop(crop, from)) return undefined;
@@ -88,9 +89,9 @@ export function usePickedPhoto(decode: PhotoDecoder) {
   }
 
   return {
-    framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, input, change,
+    framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, input, photoToSave,
     remove: () => reset(true),
-    keep: () => reset(false),
+    discard: () => reset(false),
   };
 }
 
@@ -102,8 +103,8 @@ interface Props {
 }
 
 export default function PhotoField({ picked, recipe, loadOriginal }: Props) {
-  const { framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, input, remove, keep } = picked;
-  const current = recipe?.heroPath ? recipe : undefined;
+  const { framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, input, remove, discard } = picked;
+  const hero = recipe?.hero;
   const changed = framing !== undefined || removed || preparing || unreadable;
   const shown = framing?.shown;
   const [url, setUrl] = useState<string>();
@@ -122,7 +123,7 @@ export default function PhotoField({ picked, recipe, loadOriginal }: Props) {
     <div>
       <label className="label" htmlFor="photo">Photo</label>
       <p className="hint">Drag and zoom to choose what shows. It is uploaded when you save.</p>
-      {current && !framing && !removed && <PhotoTile recipe={current} width={400} className="recipe-form-current" />}
+      {hero && !framing && !removed && <PhotoTile recipe={recipe} width={SMALL_PHOTO_WIDTH} className="recipe-form-current" />}
       <input
         ref={input}
         id="photo"
@@ -141,16 +142,21 @@ export default function PhotoField({ picked, recipe, loadOriginal }: Props) {
       )}
       {framing && url && <CropFrame {...framing} src={url} onChange={reframe} />}
       {removed && <p className="hint" role="status">The photo will be removed when you save.</p>}
-      {current && (
+      {hero && (
         <div className="recipe-form-tools">
-          {!changed && current.heroCrop && current.heroOriginalPath && loadOriginal && (
+          {!changed && loadOriginal && (
             <button type="button" className="chip chip-lg"
-              onClick={() => void adjust(current.heroCrop!, () => loadOriginal(current.heroOriginalPath!))}>
+              onClick={() => void adjust(hero.crop, () => loadOriginal(hero.originalPath))}>
               Adjust crop
             </button>
           )}
           {!removed && <button type="button" className="chip chip-lg" onClick={remove}>Remove photo</button>}
-          {changed && <button type="button" className="chip chip-lg" onClick={keep}>Keep the current photo</button>}
+          {changed && <button type="button" className="chip chip-lg" onClick={discard}>Keep the current photo</button>}
+        </div>
+      )}
+      {!hero && changed && (
+        <div className="recipe-form-tools">
+          <button type="button" className="chip chip-lg" onClick={discard}>Discard photo</button>
         </div>
       )}
     </div>

@@ -1,5 +1,5 @@
 import { meetsPasswordRules } from './password-rules';
-import { croppedFile, newPhotoPaths, ORIGINAL_BUCKET, PHOTO_BUCKET, unusedFiles, type PhotoPaths } from './photo-files';
+import { ORIGINAL_BUCKET, photoUpload, unusedFiles, type PhotoPaths } from './photo-files';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import type { Recipe, TagWithName } from './recipe-source';
@@ -11,8 +11,6 @@ export interface AdminAccount {
   email: string;
   password: string;
 }
-
-const NO_PHOTO = { heroPath: null, heroOriginalPath: null, heroCrop: null };
 
 // Test-only RecipeStore, holding its session in memory.
 export class InMemoryRecipeStore implements RecipeStore {
@@ -106,8 +104,8 @@ export class InMemoryRecipeStore implements RecipeStore {
     const tags = this.keepTagNames(recipe.tags);
 
     const now = new Date().toISOString();
-    const hero = photo ? this.storePhoto(photo) : NO_PHOTO;
-    this.recipes.push({ ...recipe, ...hero, tags, slug, archivedAt: null, createdAt: now, updatedAt: now });
+    const hero = photo ? this.storePhoto(photo) : null;
+    this.recipes.push({ ...recipe, hero, tags, slug, archivedAt: null, createdAt: now, updatedAt: now });
     return { ok: true, slug };
   }
 
@@ -115,12 +113,12 @@ export class InMemoryRecipeStore implements RecipeStore {
     const index = this.recipes.findIndex((r) => r.slug === slug);
     if (!this.loggedIn || index < 0) return { ok: false };
     const old = this.recipes[index];
-    if (photo && !('original' in photo) && !old.heroOriginalPath) return { ok: false };
+    if (photo && !('original' in photo) && !old.hero) return { ok: false };
 
     const tags = this.keepTagNames(recipe.tags);
-    const hero = photo ? this.storePhoto(photo, old.heroOriginalPath) : photo === null ? NO_PHOTO : undefined;
-    this.recipes[index] = { ...old, ...recipe, ...hero, tags, updatedAt: new Date().toISOString() };
-    this.removeFiles(old, this.recipes[index]);
+    const hero = photo ? this.storePhoto(photo, old.hero?.originalPath) : photo === null ? null : old.hero;
+    this.recipes[index] = { ...old, ...recipe, hero, tags, updatedAt: new Date().toISOString() };
+    this.removeFiles(old.hero, hero);
     return { ok: true, slug };
   }
 
@@ -153,21 +151,17 @@ export class InMemoryRecipeStore implements RecipeStore {
     const index = this.changeableIndex(slug, true);
     if (index < 0) return false;
     const [deleted] = this.recipes.splice(index, 1);
-    this.removeFiles(deleted);
+    this.removeFiles(deleted.hero);
     return true;
   }
 
-  // `current` is the original a crop on its own belongs to.
-  private storePhoto(photo: NewPhoto | CroppedPhoto, current: string | null = null) {
-    const paths = newPhotoPaths();
-    const heroOriginalPath = 'original' in photo ? paths.heroOriginalPath : current!;
-    this.files.set(`${PHOTO_BUCKET}/${croppedFile(paths.heroPath, 1200)}`, photo.large);
-    this.files.set(`${PHOTO_BUCKET}/${croppedFile(paths.heroPath, 400)}`, photo.small);
-    if ('original' in photo) this.files.set(`${ORIGINAL_BUCKET}/${heroOriginalPath}`, photo.original);
-    return { heroPath: paths.heroPath, heroOriginalPath, heroCrop: photo.crop };
+  private storePhoto(photo: NewPhoto | CroppedPhoto, currentOriginal?: string) {
+    const { hero, files } = photoUpload(photo, currentOriginal);
+    for (const { bucket, name, blob } of files) this.files.set(`${bucket}/${name}`, blob);
+    return hero;
   }
 
-  private removeFiles(before: PhotoPaths, after?: PhotoPaths): void {
+  private removeFiles(before: PhotoPaths | null, after?: PhotoPaths | null): void {
     for (const { bucket, name } of unusedFiles(before, after)) this.files.delete(`${bucket}/${name}`);
   }
 

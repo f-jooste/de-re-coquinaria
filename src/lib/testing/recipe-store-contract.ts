@@ -254,15 +254,15 @@ export function describeRecipeStorePhotos(name: string, setUp: () => Promise<Pho
 
     // The Recipe names these three files, and they hold what was given.
     async function expectStored({ readFile }: PhotoStoreUnderTest, stored: Recipe, label: string) {
-      expect(stored.heroCrop).toEqual(photo(label).crop);
-      expect(await readFile(`recipe-photos/${stored.heroPath}-1200.jpg`)).toBe(`${label} large`);
-      expect(await readFile(`recipe-photos/${stored.heroPath}-400.jpg`)).toBe(`${label} small`);
-      expect(await readFile(`recipe-originals/${stored.heroOriginalPath}`)).toBe(`${label} original`);
+      expect(stored.hero!.crop).toEqual(photo(label).crop);
+      expect(await readFile(`recipe-photos/${stored.hero!.path}-1200.jpg`)).toBe(`${label} large`);
+      expect(await readFile(`recipe-photos/${stored.hero!.path}-400.jpg`)).toBe(`${label} small`);
+      expect(await readFile(`recipe-originals/${stored.hero!.originalPath}`)).toBe(`${label} original`);
     }
 
     it('saves a Recipe without a photo', async () => {
       const under = await loggedIn();
-      expect(await savedRecipe(under, recipe('Plain'))).toMatchObject({ heroPath: null, heroOriginalPath: null, heroCrop: null });
+      expect(await savedRecipe(under, recipe('Plain'))).toMatchObject({ hero: null });
     });
 
     it('stores the crops, the original and the crop rectangle, under names never used twice', async () => {
@@ -273,8 +273,8 @@ export function describeRecipeStorePhotos(name: string, setUp: () => Promise<Pho
 
       await expectStored(under, first, 'one');
       await expectStored(under, second, 'two');
-      expect(second.heroPath).not.toBe(first.heroPath);
-      expect(second.heroOriginalPath).not.toBe(first.heroOriginalPath);
+      expect(second.hero!.path).not.toBe(first.hero!.path);
+      expect(second.hero!.originalPath).not.toBe(first.hero!.originalPath);
     });
 
     it('adds a photo on update, and keeps it through an update without one', async () => {
@@ -288,14 +288,14 @@ export function describeRecipeStorePhotos(name: string, setUp: () => Promise<Pho
 
       await under.store.update(slug, { ...draft, notes: 'Changed.' });
       expect(await under.store.getRecipeBySlug(slug)).toMatchObject({
-        notes: 'Changed.', heroPath: added.heroPath, heroOriginalPath: added.heroOriginalPath, heroCrop: added.heroCrop,
+        notes: 'Changed.', hero: added.hero,
       });
     });
 
-    const filesOf = ({ heroPath, heroOriginalPath }: Recipe) => [
-      `recipe-photos/${heroPath}-1200.jpg`,
-      `recipe-photos/${heroPath}-400.jpg`,
-      `recipe-originals/${heroOriginalPath}`,
+    const filesOf = ({ hero }: Recipe) => [
+      `recipe-photos/${hero!.path}-1200.jpg`,
+      `recipe-photos/${hero!.path}-400.jpg`,
+      `recipe-originals/${hero!.originalPath}`,
     ];
 
     async function expectDeleted({ readFile }: PhotoStoreUnderTest, stored: Recipe) {
@@ -320,7 +320,7 @@ export function describeRecipeStorePhotos(name: string, setUp: () => Promise<Pho
 
       expect(await under.store.update(old.slug, draft, null)).toEqual({ ok: true, slug: old.slug });
 
-      expect(await under.store.getRecipeBySlug(old.slug)).toMatchObject({ heroPath: null, heroOriginalPath: null, heroCrop: null });
+      expect(await under.store.getRecipeBySlug(old.slug)).toMatchObject({ hero: null });
       await expectDeleted(under, old);
     });
 
@@ -371,10 +371,10 @@ export function describeRecipeStorePhotos(name: string, setUp: () => Promise<Pho
       const under = await loggedIn();
       const saved = await savedRecipe(under, recipe('Again'), photo('again'));
 
-      expect(await (await under.store.getOriginalPhoto(saved.heroOriginalPath!)).text()).toBe('again original');
+      expect(await (await under.store.getOriginalPhoto(saved.hero!.originalPath!)).text()).toBe('again original');
       await expect(under.store.getOriginalPhoto(`${crypto.randomUUID()}.jpg`)).rejects.toThrow();
       await under.store.logOut();
-      await expect(under.store.getOriginalPhoto(saved.heroOriginalPath!)).rejects.toThrow();
+      await expect(under.store.getOriginalPhoto(saved.hero!.originalPath!)).rejects.toThrow();
     });
 
     it('stores an adjusted crop under new names, keeps the original and deletes the old crops', async () => {
@@ -385,14 +385,14 @@ export function describeRecipeStorePhotos(name: string, setUp: () => Promise<Pho
       expect(await under.store.update(before.slug, draft, recrop('second'))).toEqual({ ok: true, slug: before.slug });
 
       const after = (await under.store.getRecipeBySlug(before.slug))!;
-      expect(after.heroCrop).toEqual(recrop('second').crop);
-      expect(after.heroPath).not.toBe(before.heroPath);
-      expect(after.heroOriginalPath).toBe(before.heroOriginalPath);
-      expect(await under.readFile(`recipe-photos/${after.heroPath}-1200.jpg`)).toBe('second large');
-      expect(await under.readFile(`recipe-photos/${after.heroPath}-400.jpg`)).toBe('second small');
-      expect(await under.readFile(`recipe-originals/${after.heroOriginalPath}`)).toBe('first original');
+      expect(after.hero!.crop).toEqual(recrop('second').crop);
+      expect(after.hero!.path).not.toBe(before.hero!.path);
+      expect(after.hero!.originalPath).toBe(before.hero!.originalPath);
+      expect(await under.readFile(`recipe-photos/${after.hero!.path}-1200.jpg`)).toBe('second large');
+      expect(await under.readFile(`recipe-photos/${after.hero!.path}-400.jpg`)).toBe('second small');
+      expect(await under.readFile(`recipe-originals/${after.hero!.originalPath}`)).toBe('first original');
       const files = await under.listFiles();
-      for (const width of [1200, 400]) expect(files).not.toContain(`recipe-photos/${before.heroPath}-${width}.jpg`);
+      for (const width of [1200, 400]) expect(files).not.toContain(`recipe-photos/${before.hero!.path}-${width}.jpg`);
     });
 
     it('refuses an adjusted crop for a Recipe with no photo, storing nothing', async () => {

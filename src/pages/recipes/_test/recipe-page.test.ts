@@ -115,7 +115,7 @@ describe('Recipe page', () => {
 
   it('shows the Hero Photo, described by the title, with the script that hides it if it fails', async () => {
     const { html } = await renderRecipe({
-      title: 'Miso salmon', heroPath: 'abc', heroOriginalPath: 'def.jpg', heroCrop: { x: 0, y: 0, width: 1, height: 1 },
+      title: 'Miso salmon', hero: { path: 'abc', originalPath: 'def.jpg', crop: { x: 0, y: 0, width: 1, height: 1 } },
     });
     expect(html).toMatch(/<img[^>]*src="[^"]*\/recipe-photos\/abc-1200\.jpg"[^>]*alt="Miso salmon"/);
     expect(html).toContain(HIDE_FAILED_PHOTOS);

@@ -6,6 +6,14 @@ export interface TagWithName {
   name: string;
 }
 
+// A Recipe's Hero Photo, as stored.
+export interface HeroPhoto {
+  // The cropped photo's path without its size suffix.
+  path: string;
+  originalPath: string;
+  crop: CropRect;
+}
+
 // The domain shape of a Recipe, carrying every field from docs/schema.sql.
 export interface Recipe {
   slug: string;
@@ -16,10 +24,7 @@ export interface Recipe {
   cookMinutes: number | null;
   servings: number | null;
   notes: string | null;
-  // The cropped Hero Photo's path without its size suffix; the three are all set or all null.
-  heroPath: string | null;
-  heroOriginalPath: string | null;
-  heroCrop: CropRect | null;
+  hero: HeroPhoto | null;
   status: 'draft' | 'published';
   archivedAt: string | null;
   createdAt: string;

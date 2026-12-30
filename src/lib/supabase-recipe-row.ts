@@ -37,9 +37,10 @@ export function toRecipe(row: RecipeRow): Recipe {
     cookMinutes: row.cook_minutes,
     servings: row.servings,
     notes: row.notes,
-    heroPath: row.hero_path,
-    heroOriginalPath: row.hero_original_path,
-    heroCrop: row.hero_crop,
+    // The table holds all three or none.
+    hero: row.hero_path && row.hero_original_path && row.hero_crop
+      ? { path: row.hero_path, originalPath: row.hero_original_path, crop: row.hero_crop }
+      : null,
     status: row.status,
     archivedAt: row.archived_at,
     createdAt: row.created_at,

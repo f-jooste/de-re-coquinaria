@@ -1,3 +1,4 @@
+import { LARGE_PHOTO_WIDTH, SMALL_PHOTO_WIDTH } from './photo-files';
 import { fitWithin, FULL_FRAME, type CropRect } from './photo-crop';
 import type { CroppedPhoto } from './recipe-store';
 
@@ -31,8 +32,8 @@ export async function renderCrop(decode: PhotoDecoder, source: Blob, crop: CropR
   const photo = await decode(source);
   try {
     // One at a time: a phone has little memory for canvases.
-    const large = await photo.toJpeg(crop, 1200);
-    const small = await photo.toJpeg(crop, 400);
+    const large = await photo.toJpeg(crop, LARGE_PHOTO_WIDTH);
+    const small = await photo.toJpeg(crop, SMALL_PHOTO_WIDTH);
     return { crop, large, small };
   } finally {
     photo.close();

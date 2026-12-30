@@ -80,7 +80,7 @@ describe('adding a Hero Photo', () => {
       'dish at 400 from x=0.167',
       'dish at 2400 from x=0.000',
     ]);
-    expect(store.recipes[0].heroCrop).toMatchObject({ y: 0, height: 1 });
+    expect(store.recipes[0].hero?.crop).toMatchObject({ y: 0, height: 1 });
   });
 
   it('is optional', async () => {
@@ -90,7 +90,7 @@ describe('adding a Hero Photo', () => {
     click('Publish');
 
     await waitFor(() => expect(navigate).toHaveBeenCalled());
-    expect(store.recipes[0].heroPath).toBeNull();
+    expect(store.recipes[0].hero).toBeNull();
   });
 
   it('cannot save while the photo is still being prepared', async () => {
@@ -122,6 +122,27 @@ describe('adding a Hero Photo', () => {
     pick('dish');
     await preview();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    ['a picked photo', async () => void (await preview())],
+    ['an unreadable file', async () => void (await screen.findByRole('alert'))],
+  ])('can discard %s before saving', async (kind, settled) => {
+    const store = await adminStore();
+    const navigate = await renderAdd(store);
+    pick(kind === 'a picked photo' ? 'dish' : 'not a photo');
+    await settled();
+
+    click('Discard photo');
+
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Discard photo' })).toBeNull();
+    expect((screen.getByLabelText(/^Photo/) as HTMLInputElement).value).toBe('');
+    click('Publish');
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].hero).toBeNull();
+    expect(store.files.size).toBe(0);
   });
 
   it('keeps the text and photo when the save fails, and can retry', async () => {
@@ -179,7 +200,7 @@ describe('cropping a picked photo', () => {
     act();
     click('Publish');
     await waitFor(() => expect(navigate).toHaveBeenCalled());
-    return { crop: store.recipes[0].heroCrop!, files: await stored(store) };
+    return { crop: store.recipes[0].hero!.crop, files: await stored(store) };
   }
 
   const expectCrop = (crop: object, x: number, y: number, width: number, height: number) => {
@@ -270,8 +291,23 @@ describe('editing a Recipe', () => {
     click('Save');
 
     await waitFor(() => expect(navigate).toHaveBeenCalled());
-    expect(store.recipes[0].heroPath).not.toBeNull();
+    expect(store.recipes[0].hero).not.toBeNull();
     expect(store.files.size).toBe(3);
+  });
+
+  it('can discard a photo picked for a Recipe that has none', async () => {
+    const store = await adminStore();
+    store.recipes.push(makeRecipe({ slug: 'soup', title: 'Soup' }));
+    const navigate = await renderEdit(store);
+    pick('dish');
+    await preview();
+
+    click('Discard photo');
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].hero).toBeNull();
+    expect(store.files.size).toBe(0);
   });
 });
 
@@ -297,12 +333,12 @@ describe('changing a Recipe\'s Hero Photo', () => {
 
   it('shows the current one, and keeps it through a save that leaves it alone', async () => {
     const { store, old, navigate } = await renderWithPhoto();
-    expect(current()!.getAttribute('src')).toContain(`${old.heroPath}-400.jpg`);
+    expect(current()!.getAttribute('src')).toContain(`${old.hero!.path}-400.jpg`);
 
     type(/^Notes/, 'Changed.');
     await save(navigate);
 
-    expect(store.recipes[0]).toMatchObject({ heroPath: old.heroPath, notes: 'Changed.' });
+    expect(store.recipes[0]).toMatchObject({ hero: old.hero, notes: 'Changed.' });
     expect(await stored(store)).toEqual(OLD);
   });
 
@@ -315,7 +351,7 @@ describe('changing a Recipe\'s Hero Photo', () => {
     expect(await stored(store)).toEqual(OLD);
     await save(navigate);
 
-    expect(store.recipes[0].heroPath).not.toBe(old.heroPath);
+    expect(store.recipes[0].hero?.path).not.toBe(old.hero!.path);
     expect((await stored(store)).map((file) => file.split(' ')[0])).toEqual(['new', 'new', 'new']);
   });
 
@@ -328,7 +364,7 @@ describe('changing a Recipe\'s Hero Photo', () => {
     expect(await stored(store)).toEqual(OLD);
     await save(navigate);
 
-    expect(store.recipes[0]).toMatchObject({ heroPath: null, heroOriginalPath: null, heroCrop: null });
+    expect(store.recipes[0]).toMatchObject({ hero: null });
     expect(store.files.size).toBe(0);
   });
 
@@ -346,7 +382,7 @@ describe('changing a Recipe\'s Hero Photo', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect((screen.getByLabelText(/^Photo/) as HTMLInputElement).value).toBe('');
     await save(navigate);
-    expect(store.recipes[0].heroPath).toBe(old.heroPath);
+    expect(store.recipes[0].hero?.path).toBe(old.hero!.path);
   });
 
   it('can remove it after picking a replacement', async () => {
@@ -357,7 +393,7 @@ describe('changing a Recipe\'s Hero Photo', () => {
     click('Remove photo');
     await save(navigate);
 
-    expect(store.recipes[0].heroPath).toBeNull();
+    expect(store.recipes[0].hero).toBeNull();
     expect(store.files.size).toBe(0);
   });
 
@@ -371,10 +407,10 @@ describe('changing a Recipe\'s Hero Photo', () => {
 
     await screen.findByRole('alert');
     expect(current()).toBeNull();
-    expect(store.recipes[0].heroPath).toBe(old.heroPath);
+    expect(store.recipes[0].hero?.path).toBe(old.hero!.path);
     store.update = update;
     await save(navigate);
-    expect(store.recipes[0].heroPath).toBeNull();
+    expect(store.recipes[0].hero).toBeNull();
   });
 
   it('keeps a removal on screen if the session lapses', async () => {
@@ -423,10 +459,10 @@ describe('adjusting a crop', () => {
 
     await waitFor(() => expect(navigate).toHaveBeenCalled());
     const after = store.recipes[0];
-    expect(after.heroCrop!.x).toBeGreaterThan(0);
-    expect(after.heroOriginalPath).toBe(before.heroOriginalPath);
-    expect(after.heroPath).not.toBe(before.heroPath);
-    expect([...store.files.keys()].filter((name) => name.includes(before.heroPath!))).toEqual([]);
+    expect(after.hero!.crop.x).toBeGreaterThan(0);
+    expect(after.hero!.originalPath).toBe(before.hero!.originalPath);
+    expect(after.hero!.path).not.toBe(before.hero!.path);
+    expect([...store.files.keys()].filter((name) => name.includes(before.hero!.path!))).toEqual([]);
     expect(await stored(store)).toEqual(['dish', 'dish at 1200 from x=0.017', 'dish at 400 from x=0.017']);
   });
 
@@ -446,7 +482,7 @@ describe('adjusting a crop', () => {
     click('Save');
 
     await waitFor(() => expect(navigate).toHaveBeenCalled());
-    expect(store.recipes[0]).toMatchObject({ heroPath: before.heroPath, heroCrop: last });
+    expect(store.recipes[0]).toMatchObject({ hero: { path: before.hero!.path, crop: last } });
   });
 
   it('says so when the original cannot be loaded, keeps the photo, and can try again', async () => {
@@ -464,13 +500,13 @@ describe('adjusting a crop', () => {
     click('Keep the current photo');
     click('Save');
     await waitFor(() => expect(navigate).toHaveBeenCalled());
-    expect(store.recipes[0].heroPath).toBe(before.heroPath);
+    expect(store.recipes[0].hero?.path).toBe(before.hero!.path);
   });
 });
 
 describe('showing a Hero Photo', () => {
-  const hero = { heroPath: 'abc', heroOriginalPath: 'def.jpg', heroCrop: { x: 0, y: 0, width: 1, height: 1 } };
-  const soup = makeRecipe({ slug: 'soup', title: 'Soup', ...hero });
+  const hero = { path: 'abc', originalPath: 'def.jpg', crop: { x: 0, y: 0, width: 1, height: 1 } };
+  const soup = makeRecipe({ slug: 'soup', title: 'Soup', hero });
   const address = (width: number) => `/storage/v1/object/public/recipe-photos/abc-${width}.jpg`;
   const photo = () => screen.getByRole('img', { name: 'Soup' });
 
@@ -497,9 +533,12 @@ describe('showing a Hero Photo', () => {
     new Function(HIDE_FAILED_PHOTOS)();
     const { container } = render(<RecipeCard recipe={soup} />);
 
-    fireEvent.error(photo());
+    const img = photo();
+    fireEvent.error(img);
 
-    expect(container.querySelector('img')!.hasAttribute('data-failed')).toBe(true);
+    expect(img.hasAttribute('data-failed')).toBe(true);
+    // The picture that is left still goes by the Recipe's title.
+    expect(screen.getAllByRole('img', { name: 'Soup' }).filter((named) => named !== img)).toHaveLength(1);
     expect(container.querySelector('.photo-tile')?.textContent).toBe('S');
   });
 
@@ -507,7 +546,7 @@ describe('showing a Hero Photo', () => {
     const store = await adminStore();
     store.recipes.push(soup);
 
-    render(<LiveRecipe recipe={{ ...soup, heroPath: null }} store={store} />);
+    render(<LiveRecipe recipe={{ ...soup, hero: null }} store={store} />);
 
     await waitFor(() => expect(photo().getAttribute('src')).toContain(address(1200)));
   });

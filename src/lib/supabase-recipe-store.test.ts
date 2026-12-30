@@ -89,6 +89,9 @@ describe('SupabaseRecipeStore: cleaning up old photo files', () => {
   // A Recipe with a photo, on a server where the named things fail.
   function stubbed({ writeError = null as { code: string } | null, failRemove = false, failRead = false } = {}) {
     const files = new Set(OLD_FILES);
+    let row: Record<string, unknown> = old;
+    let lost: { landed: boolean } | null = null;
+    const loseNextWrite = (landed: boolean) => void (lost = { landed });
     const answer = (data: unknown) => ({ data, error: null });
     const query = {
       select: () => query,
@@ -96,7 +99,7 @@ describe('SupabaseRecipeStore: cleaning up old photo files', () => {
       eq: () => query,
       not: () => query,
       overrideTypes: () => query,
-      maybeSingle: () => ({ overrideTypes: async () => (failRead ? { data: null, error: new Error('offline') } : answer(old)) }),
+      maybeSingle: () => ({ overrideTypes: async () => (failRead ? { data: null, error: new Error('offline') } : answer(row)) }),
       then: (resolve: (value: unknown) => void) => resolve(answer([old])),
     };
     const client = {
@@ -114,9 +117,14 @@ describe('SupabaseRecipeStore: cleaning up old photo files', () => {
           },
         }),
       },
-      rpc: async () => ({ data: writeError ? null : 'soup', error: writeError }),
+      rpc: async (_fn: string, args: { recipe: Record<string, unknown> }) => {
+        const error = lost ? { code: '' } : writeError;
+        if (lost ? lost.landed : !writeError) row = { ...row, ...args.recipe };
+        lost = null;
+        return { data: error ? null : 'soup', error };
+      },
     };
-    return { store: new SupabaseRecipeStore(client as unknown as SupabaseClient), files };
+    return { store: new SupabaseRecipeStore(client as unknown as SupabaseClient), files, loseNextWrite };
   }
 
   it.each([
@@ -130,6 +138,22 @@ describe('SupabaseRecipeStore: cleaning up old photo files', () => {
     expect([...files].sort()).toEqual(OLD_FILES);
     expect(await store.update('soup', recipe, photo)).toEqual({ ok: false });
     expect([...files]).toEqual(expect.arrayContaining(OLD_FILES));
+  });
+
+  it.each([
+    ['landed', true],
+    ['did not land', false],
+  ])('deletes the replaced files on a retry, after a write whose lost answer %s', async (_, landed) => {
+    const { store, files, loseNextWrite } = stubbed();
+    loseNextWrite(landed);
+    expect(await store.update('soup', recipe, photo)).toEqual({ ok: false });
+    expect([...files]).toEqual(expect.arrayContaining(OLD_FILES));
+
+    expect(await store.update('soup', recipe, photo)).toEqual({ ok: true, slug: 'soup' });
+
+    for (const file of OLD_FILES) expect(files).not.toContain(file);
+    // The retry's three, and the lost attempt's if it never landed: nothing names them, but nothing says so either.
+    expect(files.size).toBe(landed ? 3 : 6);
   });
 
   it('changes nothing when the old files cannot be looked up', async () => {

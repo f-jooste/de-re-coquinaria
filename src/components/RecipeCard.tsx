@@ -1,5 +1,6 @@
 import DraftBadge from './DraftBadge';
 import PhotoTile from './PhotoTile';
+import { SMALL_PHOTO_WIDTH } from '../lib/photo-files';
 import { withBase } from '../lib/base-path';
 import { recipeMetaLine } from '../lib/recipe-meta';
 import { categoryDisplayName } from '../lib/category-display-name';
@@ -19,7 +20,7 @@ export default function RecipeCard({ recipe, showCategories = false }: Props) {
 
   return (
     <a className="card" href={withBase(`/recipes/${recipe.slug}/`)} data-tags={tagSlugs}>
-      <PhotoTile recipe={recipe} width={400} className="card-photo" />
+      <PhotoTile recipe={recipe} width={SMALL_PHOTO_WIDTH} className="card-photo" />
       <div className="card-body">
         <div className="card-title">{recipe.title}</div>
         {recipe.status === 'draft' && <DraftBadge />}

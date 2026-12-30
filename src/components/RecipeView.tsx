@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import ArchivedBadge from './ArchivedBadge';
 import DraftBadge from './DraftBadge';
 import PhotoTile from './PhotoTile';
+import { LARGE_PHOTO_WIDTH } from '../lib/photo-files';
 import { categoryDisplayName } from '../lib/category-display-name';
 import { withBase } from '../lib/base-path';
 import { parseRecipeLinks, plainText } from '../lib/recipe-links';
@@ -34,11 +35,15 @@ export default function RecipeView({ recipe, openable = [], actions }: Props) {
       slug !== null && openable.includes(slug) ? <a key={index} href={withBase(`/recipes/${slug}/`)}>{text}</a> : text,
     );
 
-  // The label is only a bigger tap target: it holds no text, so tapping the line does not tick it.
-  const tickBox = (name: string, key: string) => (
-    <label className="tick">
-      <input type="checkbox" aria-label={name} autoComplete="off" checked={ticks.isTicked(key)} onChange={() => ticks.toggle(key)} />
-    </label>
+  // An ingredient or step. The label is only a bigger tap target: it holds no text, so tapping the line does not tick it.
+  const tickable = (index: number, text: string, key: string, number?: number) => (
+    <li key={index} className={ticks.isTicked(key) ? 'ticked' : undefined} value={number}>
+      <label className="tick">
+        <input type="checkbox" aria-label={plainText(text)} autoComplete="off" checked={ticks.isTicked(key)}
+          onChange={() => ticks.toggle(key)} />
+      </label>
+      <span className="line-text">{linked(text)}</span>
+    </li>
   );
 
   return (
@@ -91,7 +96,7 @@ export default function RecipeView({ recipe, openable = [], actions }: Props) {
             </div>
           </div>
 
-          <PhotoTile recipe={recipe} width={1200} className="recipe-photo" />
+          <PhotoTile recipe={recipe} width={LARGE_PHOTO_WIDTH} className="recipe-photo" />
         </div>
 
         <hr className="rule" />
@@ -102,31 +107,21 @@ export default function RecipeView({ recipe, openable = [], actions }: Props) {
           <div>
             <h2 className="recipe-section-title">Ingredients</h2>
             <ul className="ing">
-              {ingredientLines.map((line, index) => (
-                line.heading ? (
-                  <li key={index} className="ing-h">{linked(line.text)}</li>
-                ) : (
-                  <li key={index} className={ticks.isTicked(ingredientKeys[index]) ? 'ticked' : undefined}>
-                    {tickBox(plainText(line.text), ingredientKeys[index])}
-                    <span className="line-text">{linked(line.text)}</span>
-                  </li>
-                )
-              ))}
+              {ingredientLines.map((line, index) =>
+                line.heading
+                  ? <li key={index} className="ing-h">{linked(line.text)}</li>
+                  : tickable(index, line.text, ingredientKeys[index]),
+              )}
             </ul>
           </div>
           <div>
             <h2 className="recipe-section-title">Steps</h2>
             <ol className="steps">
-              {stepLines.map((line, index) => (
-                <li
-                  key={index}
-                  className={line.heading ? 'steps-h' : ticks.isTicked(stepKeys[index]) ? 'ticked' : undefined}
-                  value={line.number ?? undefined}
-                >
-                  {!line.heading && tickBox(plainText(line.text), stepKeys[index])}
-                  <span className={line.heading ? undefined : 'line-text'}>{linked(line.text)}</span>
-                </li>
-              ))}
+              {stepLines.map((line, index) =>
+                line.heading
+                  ? <li key={index} className="steps-h"><span>{linked(line.text)}</span></li>
+                  : tickable(index, line.text, stepKeys[index], line.number ?? undefined),
+              )}
             </ol>
           </div>
         </div>

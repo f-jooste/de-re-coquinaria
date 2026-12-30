@@ -2,9 +2,7 @@ import { isAuthRetryableFetchError, isAuthSessionMissingError, type SupabaseClie
 import { createLinkClient, supabase } from './supabase-client';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
-import {
-  croppedFile, newPhotoPaths, ORIGINAL_BUCKET, PHOTO_BUCKET, unusedFiles, type PhotoFile,
-} from './photo-files';
+import { ORIGINAL_BUCKET, photoUpload, unusedFiles, type PhotoFile, type PhotoPaths } from './photo-files';
 import { RECIPE_COLUMNS, toRecipe, type RecipeRow } from './supabase-recipe-row';
 import type { Recipe } from './recipe-source';
 import type {
@@ -16,6 +14,10 @@ export class SupabaseRecipeStore implements RecipeStore {
   // The link whose token is used up but which has not yet logged this device in.
   // `sent` is a password that may already be in place.
   private exchange: { tokenHash: string; client: SupabaseClient; sent: string | null } | null = null;
+
+  // By Slug: the photos a Recipe named before a write whose answer was lost. It may have landed, so that a
+  // retry no longer finds them on the row; their files are deleted once a later write is known to have landed.
+  private readonly unconfirmed = new Map<string, Array<PhotoPaths | null>>();
 
   constructor(
     private readonly client: SupabaseClient = supabase,
@@ -143,15 +145,26 @@ export class SupabaseRecipeStore implements RecipeStore {
       if (error) return { ok: false };
       before = data;
     }
-    const current = before?.hero_original_path;
+    const current = before?.hero_original_path ?? undefined;
     if (photo && !('original' in photo) && !current) return { ok: false };
 
     let after: HeroColumns = {};
-    const result = await this.withPhoto(photo, (hero) => {
+    let lost = false;
+    const result = await this.withPhoto(photo, async (hero) => {
       after = hero;
-      return this.write('update_recipe', { target_slug: slug, recipe: { ...toPayload(recipe), ...hero } });
+      const written = await this.write('update_recipe', { target_slug: slug, recipe: { ...toPayload(recipe), ...hero } });
+      lost = !written.result.ok && !written.refused;
+      return written;
     }, current);
-    if (result.ok && before) await this.removeFiles(unusedFiles(toPaths(before), toPaths(after)));
+    if (before) {
+      const replaced = [...(this.unconfirmed.get(slug) ?? []), toPaths(before)];
+      if (result.ok) {
+        this.unconfirmed.delete(slug);
+        await this.removeFiles(replaced.flatMap((paths) => unusedFiles(paths, toPaths(after))));
+      } else if (lost) {
+        this.unconfirmed.set(slug, replaced);
+      }
+    }
     return result;
   }
 
@@ -212,24 +225,16 @@ export class SupabaseRecipeStore implements RecipeStore {
   }
 
   // Uploads the photo's files, then writes the Recipe naming them; removes them again if it was not written.
-  // `current` is the original a crop on its own belongs to.
   private async withPhoto(
     photo: NewPhoto | CroppedPhoto | null | undefined,
     write: (hero: HeroColumns) => Promise<WriteResult>,
-    current?: string | null,
+    currentOriginal?: string,
   ): Promise<SaveResult> {
     if (photo === undefined) return (await write({})).result;
     // The crop is left out: a JSON null would be stored as one, not as SQL null.
     if (photo === null) return (await write({ hero_path: null, hero_original_path: null })).result;
 
-    const paths = newPhotoPaths();
-    const heroPath = paths.heroPath;
-    const heroOriginalPath = 'original' in photo ? paths.heroOriginalPath : current!;
-    const files = [
-      { bucket: PHOTO_BUCKET, name: croppedFile(heroPath, 1200), blob: photo.large },
-      { bucket: PHOTO_BUCKET, name: croppedFile(heroPath, 400), blob: photo.small },
-      ...('original' in photo ? [{ bucket: ORIGINAL_BUCKET, name: heroOriginalPath, blob: photo.original }] : []),
-    ];
+    const { hero, files } = photoUpload(photo, currentOriginal);
     // All settled before any removal, so none lands after it.
     const uploads = await Promise.allSettled(
       files.map(async ({ bucket, name, blob }) => {
@@ -244,9 +249,9 @@ export class SupabaseRecipeStore implements RecipeStore {
       return { ok: false };
     }
     const { result, refused } = await write({
-      hero_path: heroPath,
-      hero_original_path: heroOriginalPath,
-      hero_crop: photo.crop,
+      hero_path: hero.path,
+      hero_original_path: hero.originalPath,
+      hero_crop: hero.crop,
     });
     if (refused) await this.removeFiles(files);
     return result;
@@ -268,7 +273,8 @@ const HERO_PATH_COLUMNS = 'hero_path,hero_original_path';
 
 type HeroColumns = Partial<Pick<RecipeRow, 'hero_path' | 'hero_original_path' | 'hero_crop'>>;
 
-const toPaths = (row: HeroColumns) => ({ heroPath: row.hero_path, heroOriginalPath: row.hero_original_path });
+const toPaths = ({ hero_path, hero_original_path }: HeroColumns): PhotoPaths | null =>
+  hero_path && hero_original_path ? { path: hero_path, originalPath: hero_original_path } : null;
 
 const toPayload = (recipe: NewRecipe) => ({
   title: recipe.title,
