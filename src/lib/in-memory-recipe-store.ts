@@ -4,7 +4,7 @@ import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
 import type { Recipe, TagWithName } from './recipe-source';
 import type {
-  EmailLink, LogInResult, NewPhoto, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
+  CroppedPhoto, EmailLink, LogInResult, NewPhoto, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
 } from './recipe-store';
 
 export interface AdminAccount {
@@ -111,16 +111,23 @@ export class InMemoryRecipeStore implements RecipeStore {
     return { ok: true, slug };
   }
 
-  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto | null): Promise<SaveResult> {
+  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto | CroppedPhoto | null): Promise<SaveResult> {
     const index = this.recipes.findIndex((r) => r.slug === slug);
     if (!this.loggedIn || index < 0) return { ok: false };
+    const old = this.recipes[index];
+    if (photo && !('original' in photo) && !old.heroOriginalPath) return { ok: false };
 
     const tags = this.keepTagNames(recipe.tags);
-    const hero = photo ? this.storePhoto(photo) : photo === null ? NO_PHOTO : undefined;
-    const old = this.recipes[index];
+    const hero = photo ? this.storePhoto(photo, old.heroOriginalPath) : photo === null ? NO_PHOTO : undefined;
     this.recipes[index] = { ...old, ...recipe, ...hero, tags, updatedAt: new Date().toISOString() };
     this.removeFiles(old, this.recipes[index]);
     return { ok: true, slug };
+  }
+
+  async getOriginalPhoto(originalPath: string): Promise<Blob> {
+    const file = this.files.get(`${ORIGINAL_BUCKET}/${originalPath}`);
+    if (!this.loggedIn || !file) throw new Error('no such original');
+    return file;
   }
 
   async getArchivedRecipes(): Promise<Recipe[]> {
@@ -150,12 +157,14 @@ export class InMemoryRecipeStore implements RecipeStore {
     return true;
   }
 
-  private storePhoto({ large, small, original, crop }: NewPhoto) {
-    const { heroPath, heroOriginalPath } = newPhotoPaths();
-    this.files.set(`${PHOTO_BUCKET}/${croppedFile(heroPath, 1200)}`, large);
-    this.files.set(`${PHOTO_BUCKET}/${croppedFile(heroPath, 400)}`, small);
-    this.files.set(`${ORIGINAL_BUCKET}/${heroOriginalPath}`, original);
-    return { heroPath, heroOriginalPath, heroCrop: crop };
+  // `current` is the original a crop on its own belongs to.
+  private storePhoto(photo: NewPhoto | CroppedPhoto, current: string | null = null) {
+    const paths = newPhotoPaths();
+    const heroOriginalPath = 'original' in photo ? paths.heroOriginalPath : current!;
+    this.files.set(`${PHOTO_BUCKET}/${croppedFile(paths.heroPath, 1200)}`, photo.large);
+    this.files.set(`${PHOTO_BUCKET}/${croppedFile(paths.heroPath, 400)}`, photo.small);
+    if ('original' in photo) this.files.set(`${ORIGINAL_BUCKET}/${heroOriginalPath}`, photo.original);
+    return { heroPath: paths.heroPath, heroOriginalPath, heroCrop: photo.crop };
   }
 
   private removeFiles(before: PhotoPaths, after?: PhotoPaths): void {

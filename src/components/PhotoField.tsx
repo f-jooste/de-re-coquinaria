@@ -1,14 +1,32 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { prepareHeroPhoto, type PhotoDecoder } from '../lib/hero-photo';
+import { centreCrop, type CropRect } from '../lib/photo-crop';
+import { readPickedPhoto, renderCrop, type PhotoDecoder } from '../lib/hero-photo';
 import type { Recipe } from '../lib/recipe-source';
-import type { NewPhoto } from '../lib/recipe-store';
+import type { CroppedPhoto, NewPhoto } from '../lib/recipe-store';
+import CropFrame from './CropFrame';
 import PhotoTile from './PhotoTile';
 
-// The Hero Photo change made in a form: a picked file is prepared here, and nothing is stored until the Recipe is saved.
+// A photo in the crop tool.
+interface Framing {
+  // What the stored crops are drawn from, and what the frame shows.
+  source: Blob;
+  shown: Blob;
+  width: number;
+  height: number;
+  crop: CropRect;
+  // A newly picked photo has an original to store; an adjusted one has the crop it started from.
+  original?: Blob;
+  from?: CropRect;
+}
+
+const sameCrop = (a: CropRect, b: CropRect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+
+// The Hero Photo change made in a form: framed here, and nothing is stored until the Recipe is saved.
 export function usePickedPhoto(decode: PhotoDecoder) {
-  const [photo, setPhoto] = useState<NewPhoto>();
+  const [framing, setFraming] = useState<Framing>();
   const [preparing, setPreparing] = useState(false);
   const [unreadable, setUnreadable] = useState(false);
+  const [unloaded, setUnloaded] = useState(false);
   const [removed, setRemoved] = useState(false);
   // A slow earlier file must not overwrite a later one.
   const latest = useRef(0);
@@ -16,31 +34,61 @@ export function usePickedPhoto(decode: PhotoDecoder) {
 
   async function pick(file: File | undefined) {
     const mine = ++latest.current;
-    setPhoto(undefined);
+    setFraming(undefined);
     setUnreadable(false);
+    setUnloaded(false);
     setPreparing(file !== undefined);
     if (!file) return;
     try {
-      const prepared = await prepareHeroPhoto(decode, file);
-      if (mine === latest.current) setPhoto(prepared);
+      const { width, height, original } = await readPickedPhoto(decode, file);
+      if (mine === latest.current) {
+        setFraming({ source: file, shown: original, original, width, height, crop: centreCrop(width, height) });
+        setRemoved(false);
+      }
     } catch {
       if (mine === latest.current) setUnreadable(true);
     }
     if (mine === latest.current) setPreparing(false);
   }
 
-  // Drops the picked file, leaving the Recipe's own photo to be kept or removed.
+  // Opens the stored original in the crop tool, at the last crop.
+  async function adjust(crop: CropRect, loadOriginal: () => Promise<Blob>) {
+    const mine = ++latest.current;
+    setUnloaded(false);
+    setPreparing(true);
+    try {
+      const source = await loadOriginal();
+      const photo = await decode(source);
+      const { width, height } = photo;
+      photo.close();
+      if (mine === latest.current) setFraming({ source, shown: source, width, height, crop, from: crop });
+    } catch {
+      if (mine === latest.current) setUnloaded(true);
+    }
+    if (mine === latest.current) setPreparing(false);
+  }
+
+  const reframe = (change: (crop: CropRect) => CropRect) =>
+    setFraming((f) => f && { ...f, crop: change(f.crop) });
+
+  // Drops the picked file or adjusted crop, leaving the Recipe's own photo to be kept or removed.
   function reset(remove: boolean) {
     if (input.current) input.current.value = '';
     void pick(undefined);
     setRemoved(remove);
   }
 
-  // What to save: a new photo, null to remove the current one, undefined to leave it.
-  const change = photo ?? (removed ? null : undefined);
+  // What to save: a new photo or crop as the frame now shows it, null to remove the current one, undefined to leave it.
+  async function change(): Promise<NewPhoto | CroppedPhoto | null | undefined> {
+    if (!framing) return removed ? null : undefined;
+    const { source, crop, original, from } = framing;
+    if (from && sameCrop(crop, from)) return undefined;
+    const cropped = await renderCrop(decode, source, crop);
+    return original ? { ...cropped, original } : cropped;
+  }
 
   return {
-    photo, preparing, unreadable, pick, input, change,
+    framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, input, change,
     remove: () => reset(true),
     keep: () => reset(false),
   };
@@ -50,29 +98,31 @@ interface Props {
   picked: ReturnType<typeof usePickedPhoto>;
   // The Recipe being edited.
   recipe?: Recipe;
+  loadOriginal?: (originalPath: string) => Promise<Blob>;
 }
 
-export default function PhotoField({ picked, recipe }: Props) {
-  const { photo, preparing, unreadable, pick, input, change, remove, keep } = picked;
+export default function PhotoField({ picked, recipe, loadOriginal }: Props) {
+  const { framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, input, remove, keep } = picked;
   const current = recipe?.heroPath ? recipe : undefined;
-  const changed = change !== undefined || preparing || unreadable;
+  const changed = framing !== undefined || removed || preparing || unreadable;
+  const shown = framing?.shown;
   const [url, setUrl] = useState<string>();
 
   useEffect(() => {
-    if (!photo) return;
-    const made = URL.createObjectURL(photo.large);
+    if (!shown) return;
+    const made = URL.createObjectURL(shown);
     setUrl(made);
     return () => {
       URL.revokeObjectURL(made);
       setUrl(undefined);
     };
-  }, [photo]);
+  }, [shown]);
 
   return (
     <div>
       <label className="label" htmlFor="photo">Photo</label>
-      <p className="hint">Cropped to the middle. It is uploaded when you save.</p>
-      {current && change === undefined && <PhotoTile recipe={current} width={400} className="recipe-form-current" />}
+      <p className="hint">Drag and zoom to choose what shows. It is uploaded when you save.</p>
+      {current && !framing && !removed && <PhotoTile recipe={current} width={400} className="recipe-form-current" />}
       <input
         ref={input}
         id="photo"
@@ -84,16 +134,23 @@ export default function PhotoField({ picked, recipe }: Props) {
       {unreadable && (
         <p className="err" role="alert">That file could not be read as a photo. Pick another, such as a JPEG.</p>
       )}
-      {url && <img className="recipe-form-preview" src={url} alt="Preview of the cropped photo" />}
-      {change === null && <p className="hint" role="status">The photo will be removed when you save.</p>}
+      {unloaded && (
+        <p className="err" role="alert">
+          Could not load the original photo, so the current photo is kept. Check your connection and try again.
+        </p>
+      )}
+      {framing && url && <CropFrame {...framing} src={url} onChange={reframe} />}
+      {removed && <p className="hint" role="status">The photo will be removed when you save.</p>}
       {current && (
         <div className="recipe-form-tools">
-          {change !== null && (
-            <button type="button" className="chip chip-lg" onClick={remove}>Remove photo</button>
+          {!changed && current.heroCrop && current.heroOriginalPath && loadOriginal && (
+            <button type="button" className="chip chip-lg"
+              onClick={() => void adjust(current.heroCrop!, () => loadOriginal(current.heroOriginalPath!))}>
+              Adjust crop
+            </button>
           )}
-          {changed && (
-            <button type="button" className="chip chip-lg" onClick={keep}>Keep the current photo</button>
-          )}
+          {!removed && <button type="button" className="chip chip-lg" onClick={remove}>Remove photo</button>}
+          {changed && <button type="button" className="chip chip-lg" onClick={keep}>Keep the current photo</button>}
         </div>
       )}
     </div>

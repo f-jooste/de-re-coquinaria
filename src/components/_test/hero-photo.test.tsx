@@ -157,6 +157,108 @@ describe('adding a Hero Photo', () => {
   });
 });
 
+// The frame is 400 by 300 on screen; happy-dom does no layout.
+function frame() {
+  const element = screen.getByRole('group', { name: /^Crop/ });
+  element.getBoundingClientRect = () => new DOMRect(0, 0, 400, 300);
+  return element;
+}
+
+const pointer = (kind: 'pointerDown' | 'pointerMove' | 'pointerUp', pointerId: number, clientX: number, clientY: number) =>
+  fireEvent[kind](frame(), { pointerId, clientX, clientY });
+
+const zoomSlider = () => screen.getByRole('slider', { name: 'Zoom' }) as HTMLInputElement;
+
+describe('cropping a picked photo', () => {
+  // The photo is 4000 by 2000, so the centre crop is x 1/6 to 5/6 at full height.
+  async function cropped(act: () => void) {
+    const store = await adminStore();
+    const navigate = await renderAdd(store);
+    pick('dish');
+    await preview();
+    act();
+    click('Publish');
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    return { crop: store.recipes[0].heroCrop!, files: await stored(store) };
+  }
+
+  const expectCrop = (crop: object, x: number, y: number, width: number, height: number) => {
+    for (const [key, value] of Object.entries({ x, y, width, height })) {
+      expect(crop[key as keyof typeof crop]).toBeCloseTo(value);
+    }
+  };
+
+  it('follows a drag, and saves what the frame then shows', async () => {
+    const { crop, files } = await cropped(() => {
+      pointer('pointerDown', 1, 200, 150);
+      pointer('pointerMove', 1, 240, 150);
+      pointer('pointerUp', 1, 240, 150);
+      // A pointer that is not down moves nothing.
+      pointer('pointerMove', 1, 0, 0);
+    });
+
+    expectCrop(crop, 0.1, 0, 2 / 3, 1);
+    expect(files.slice(0, 2)).toEqual(['dish at 1200 from x=0.100', 'dish at 400 from x=0.100']);
+  });
+
+  it('zooms about two fingers as they spread', async () => {
+    const { crop } = await cropped(() => {
+      pointer('pointerDown', 1, 150, 150);
+      pointer('pointerDown', 2, 250, 150);
+      pointer('pointerMove', 1, 100, 150);
+      pointer('pointerMove', 2, 300, 150);
+    });
+
+    expectCrop(crop, 1 / 3, 0.25, 1 / 3, 0.5);
+  });
+
+  it('zooms with the mouse wheel, without scrolling the page', async () => {
+    const { crop } = await cropped(() => {
+      const wheel = new WheelEvent('wheel', { deltaY: -100, cancelable: true, bubbles: true });
+      // happy-dom's WheelEvent has no pointer position.
+      Object.defineProperties(wheel, { clientX: { value: 200 }, clientY: { value: 150 } });
+      expect(fireEvent(frame(), wheel)).toBe(false);
+    });
+
+    expect(crop.width).toBeLessThan(2 / 3);
+    expect(crop.x + crop.width / 2).toBeCloseTo(0.5);
+  });
+
+  it('zooms and moves from the keyboard', async () => {
+    const { crop } = await cropped(() => {
+      fireEvent.keyDown(frame(), { key: '+' });
+      fireEvent.keyDown(frame(), { key: 'ArrowRight' });
+      fireEvent.keyDown(frame(), { key: 'ArrowDown' });
+    });
+
+    expect(crop.width).toBeCloseTo(2 / 3 / 1.1);
+    expect(crop.x).toBeGreaterThan(0.5 - crop.width / 2);
+    expect(crop.y).toBeGreaterThan(0.5 - crop.height / 2);
+  });
+
+  it('zooms with the slider, and shows the frame as the crop', async () => {
+    const { crop } = await cropped(() => {
+      fireEvent.change(zoomSlider(), { target: { value: '2' } });
+      const { style } = screen.getByRole('img', { name: 'Preview of the cropped photo' });
+      expect(parseFloat(style.width)).toBeCloseTo(300);
+      expect(parseFloat(style.left)).toBeCloseTo(-100);
+      expect(parseFloat(style.top)).toBeCloseTo(-50);
+    });
+
+    expectCrop(crop, 1 / 3, 0.25, 1 / 3, 0.5);
+  });
+
+  it('cannot leave an empty edge in the frame', async () => {
+    const { crop } = await cropped(() => {
+      pointer('pointerDown', 1, 0, 0);
+      pointer('pointerMove', 1, 9000, 9000);
+      fireEvent.change(zoomSlider(), { target: { value: '0.2' } });
+    });
+
+    expectCrop(crop, 0, 0, 2 / 3, 1);
+  });
+});
+
 describe('editing a Recipe', () => {
   it('can add a photo to a Recipe that has none', async () => {
     const store = await adminStore();
@@ -282,6 +384,87 @@ describe('changing a Recipe\'s Hero Photo', () => {
     await store.logOut();
 
     await screen.findByRole('button', { name: 'Keep the current photo' });
+  });
+});
+
+describe('adjusting a crop', () => {
+  const last = { x: 0, y: 0.25, width: 1 / 3, height: 0.5 };
+
+  async function renderWithPhoto() {
+    const store = await adminStore();
+    const jpeg = (text: string) => new Blob([text], { type: 'image/jpeg' });
+    await store.save(makeRecipe({ title: 'Soup' }), { large: jpeg('old large'), small: jpeg('old small'), original: jpeg('dish'), crop: last });
+    const before = { ...store.recipes[0] };
+    const navigate = await renderEdit(store);
+    return { store, before, navigate };
+  }
+
+  const opened = () => screen.findByRole('img', { name: 'Preview of the cropped photo' });
+
+  it('opens the original with the last crop in place', async () => {
+    await renderWithPhoto();
+
+    click('Adjust crop');
+
+    const { style } = await opened();
+    expect(parseFloat(style.width)).toBeCloseTo(300);
+    expect(parseFloat(style.left)).toBeCloseTo(0);
+    expect(parseFloat(style.top)).toBeCloseTo(-50);
+  });
+
+  it('applies on Save: new crops, the same original, the old crops deleted', async () => {
+    const { store, before, navigate } = await renderWithPhoto();
+    click('Adjust crop');
+    await opened();
+    fireEvent.keyDown(frame(), { key: 'ArrowRight' });
+    expect(store.recipes[0]).toEqual(before);
+
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    const after = store.recipes[0];
+    expect(after.heroCrop!.x).toBeGreaterThan(0);
+    expect(after.heroOriginalPath).toBe(before.heroOriginalPath);
+    expect(after.heroPath).not.toBe(before.heroPath);
+    expect([...store.files.keys()].filter((name) => name.includes(before.heroPath!))).toEqual([]);
+    expect(await stored(store)).toEqual(['dish', 'dish at 1200 from x=0.017', 'dish at 400 from x=0.017']);
+  });
+
+  it.each([
+    ['the crop is left as it was', () => {}],
+    ['the adjustment is cancelled', () => {
+      fireEvent.keyDown(frame(), { key: 'ArrowRight' });
+      click('Keep the current photo');
+      expect(screen.queryByRole('img', { name: 'Preview of the cropped photo' })).toBeNull();
+    }],
+  ])('keeps the earlier photo when %s', async (_case, act) => {
+    const { store, before, navigate } = await renderWithPhoto();
+    click('Adjust crop');
+    await opened();
+    act();
+
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0]).toMatchObject({ heroPath: before.heroPath, heroCrop: last });
+  });
+
+  it('says so when the original cannot be loaded, keeps the photo, and can try again', async () => {
+    const { store, before, navigate } = await renderWithPhoto();
+    const load = store.getOriginalPhoto.bind(store);
+    store.getOriginalPhoto = async () => Promise.reject(new Error('offline'));
+
+    click('Adjust crop');
+
+    expect((await screen.findByRole('alert')).textContent).toContain('current photo is kept');
+    store.getOriginalPhoto = load;
+    click('Adjust crop');
+    await opened();
+    expect(screen.queryByRole('alert')).toBeNull();
+    click('Keep the current photo');
+    click('Save');
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].heroPath).toBe(before.heroPath);
   });
 });
 

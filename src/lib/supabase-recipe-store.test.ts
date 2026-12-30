@@ -147,3 +147,56 @@ describe('SupabaseRecipeStore: cleaning up old photo files', () => {
     expect(await store.deleteForever('soup')).toBe(true);
   });
 });
+
+describe('SupabaseRecipeStore: saving an adjusted crop when something fails', () => {
+  const recipe = {
+    title: 'Soup', ingredients: ['x'], steps: ['y'], categories: ['dinner'], tags: [],
+    prepMinutes: null, cookMinutes: null, servings: null, notes: null, status: 'draft' as const,
+  };
+  const blob = new Blob(['x'], { type: 'image/jpeg' });
+  const recrop = { large: blob, small: blob, crop: { x: 0, y: 0, width: 1, height: 1 } };
+  const old = ['recipe-photos/old-1200.jpg', 'recipe-photos/old-400.jpg', 'recipe-originals/old.jpg'];
+
+  function stubbed({ writeError = null as { code: string } | null, failRemove = false } = {}) {
+    const files = new Set(old);
+    const row = { hero_path: 'old', hero_original_path: 'old.jpg' };
+    const client = {
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle: () => ({ overrideTypes: async () => ({ data: row, error: null }) }) }) }) }),
+      storage: {
+        from: (bucket: string) => ({
+          upload: async (name: string) => {
+            files.add(`${bucket}/${name}`);
+            return { error: null };
+          },
+          remove: async (names: string[]) => {
+            if (failRemove) throw new Error('offline');
+            names.forEach((name) => files.delete(`${bucket}/${name}`));
+            return { error: null };
+          },
+        }),
+      },
+      rpc: async () => ({ data: writeError ? null : 'soup', error: writeError }),
+    };
+    return { store: new SupabaseRecipeStore(client as unknown as SupabaseClient), files };
+  }
+
+  it('keeps the old crops, and removes the new ones, when the database refuses the Recipe', async () => {
+    const { store, files } = stubbed({ writeError: { code: '23514' } });
+
+    expect(await store.update('soup', recipe, recrop)).toEqual({ ok: false });
+    expect([...files]).toEqual(old);
+  });
+
+  it('keeps the old crops when the answer to the write is lost', async () => {
+    const { store, files } = stubbed({ writeError: { code: '' } });
+
+    expect(await store.update('soup', recipe, recrop)).toEqual({ ok: false });
+    expect(files.size).toBe(5);
+  });
+
+  it('still succeeds when only deleting the old crops fails', async () => {
+    const { store } = stubbed({ failRemove: true });
+
+    expect(await store.update('soup', recipe, recrop)).toEqual({ ok: true, slug: 'soup' });
+  });
+});

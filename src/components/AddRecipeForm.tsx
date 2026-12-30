@@ -1,7 +1,7 @@
 import { withBase } from '../lib/base-path';
 import type { PhotoDecoder } from '../lib/hero-photo';
 import { emptyRecipeForm } from '../lib/recipe-form';
-import type { RecipeStore } from '../lib/recipe-store';
+import type { NewPhoto, RecipeStore } from '../lib/recipe-store';
 import { getRecipeStore } from '../lib/recipe-store-instance';
 import RecipeForm, { type FormCategory } from './RecipeForm';
 import { useLoggedIn } from './use-logged-in';
@@ -21,7 +21,8 @@ export default function AddRecipeForm({ categories, store = getRecipeStore(), na
       categories={categories}
       initial={emptyRecipeForm}
       actions={[{ label: 'Publish', status: 'published' }, { label: 'Save draft', status: 'draft' }]}
-      save={(recipe, photo) => store.save(recipe, photo ?? undefined)}
+      // With no photo yet there is nothing to re-crop or remove, so a photo here always has its original.
+      save={(recipe, photo) => store.save(recipe, (photo ?? undefined) as NewPhoto | undefined)}
       loadLinkable={() => store.getAllRecipes()}
       decodePhoto={decodePhoto}
       loggedIn={loggedIn}

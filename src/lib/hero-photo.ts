@@ -1,5 +1,5 @@
-import { centreCrop, fitWithin, FULL_FRAME, type CropRect } from './photo-crop';
-import type { NewPhoto } from './recipe-store';
+import { fitWithin, FULL_FRAME, type CropRect } from './photo-crop';
+import type { CroppedPhoto } from './recipe-store';
 
 export interface DecodedPhoto {
   // As displayed, with the camera's orientation applied.
@@ -15,17 +15,25 @@ export type PhotoDecoder = (file: Blob) => Promise<DecodedPhoto>;
 
 const ORIGINAL_LONG_SIDE = 2400;
 
-// What storing a picked file takes, cropped to the centre.
-export async function prepareHeroPhoto(decode: PhotoDecoder, file: Blob): Promise<NewPhoto> {
+// What the crop tool needs of a picked file: its size, and the original to show and store.
+export async function readPickedPhoto(decode: PhotoDecoder, file: Blob) {
   const photo = await decode(file);
   try {
-    const crop = centreCrop(photo.width, photo.height);
     const full = fitWithin(photo.width, photo.height, ORIGINAL_LONG_SIDE);
+    return { width: photo.width, height: photo.height, original: await photo.toJpeg(FULL_FRAME, full.width) };
+  } finally {
+    photo.close();
+  }
+}
+
+// The two sizes of the crop to store.
+export async function renderCrop(decode: PhotoDecoder, source: Blob, crop: CropRect): Promise<CroppedPhoto> {
+  const photo = await decode(source);
+  try {
     // One at a time: a phone has little memory for canvases.
     const large = await photo.toJpeg(crop, 1200);
     const small = await photo.toJpeg(crop, 400);
-    const original = await photo.toJpeg(FULL_FRAME, full.width);
-    return { crop, large, small, original };
+    return { crop, large, small };
   } finally {
     photo.close();
   }

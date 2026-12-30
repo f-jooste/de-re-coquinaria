@@ -361,6 +361,51 @@ export function describeRecipeStorePhotos(name: string, setUp: () => Promise<Pho
       expect(await under.listFiles()).toEqual(before);
     });
 
+    const recrop = (label: string) => ({
+      large: jpeg(`${label} large`),
+      small: jpeg(`${label} small`),
+      crop: { x: 0, y: 0.25, width: 0.5, height: 0.5 },
+    });
+
+    it('gives back the original, and throws if it cannot be read', async () => {
+      const under = await loggedIn();
+      const saved = await savedRecipe(under, recipe('Again'), photo('again'));
+
+      expect(await (await under.store.getOriginalPhoto(saved.heroOriginalPath!)).text()).toBe('again original');
+      await expect(under.store.getOriginalPhoto(`${crypto.randomUUID()}.jpg`)).rejects.toThrow();
+      await under.store.logOut();
+      await expect(under.store.getOriginalPhoto(saved.heroOriginalPath!)).rejects.toThrow();
+    });
+
+    it('stores an adjusted crop under new names, keeps the original and deletes the old crops', async () => {
+      const under = await loggedIn();
+      const draft = recipe('Recrop');
+      const before = await savedRecipe(under, draft, photo('first'));
+
+      expect(await under.store.update(before.slug, draft, recrop('second'))).toEqual({ ok: true, slug: before.slug });
+
+      const after = (await under.store.getRecipeBySlug(before.slug))!;
+      expect(after.heroCrop).toEqual(recrop('second').crop);
+      expect(after.heroPath).not.toBe(before.heroPath);
+      expect(after.heroOriginalPath).toBe(before.heroOriginalPath);
+      expect(await under.readFile(`recipe-photos/${after.heroPath}-1200.jpg`)).toBe('second large');
+      expect(await under.readFile(`recipe-photos/${after.heroPath}-400.jpg`)).toBe('second small');
+      expect(await under.readFile(`recipe-originals/${after.heroOriginalPath}`)).toBe('first original');
+      const files = await under.listFiles();
+      for (const width of [1200, 400]) expect(files).not.toContain(`recipe-photos/${before.heroPath}-${width}.jpg`);
+    });
+
+    it('refuses an adjusted crop for a Recipe with no photo, storing nothing', async () => {
+      const under = await loggedIn();
+      const draft = recipe('Bare');
+      const { slug } = await savedRecipe(under, draft);
+      const before = await under.listFiles();
+
+      expect(await under.store.update(slug, draft, recrop('lost'))).toEqual({ ok: false });
+
+      expect(await under.listFiles()).toEqual(before);
+    });
+
     it('stores nothing when logged out', async () => {
       const under = await setUp();
       const before = await under.listFiles();

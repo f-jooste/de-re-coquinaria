@@ -20,12 +20,16 @@ export type NewRecipe = Pick<
   | 'prepMinutes' | 'cookMinutes' | 'servings' | 'notes' | 'status'
 >;
 
-// A Hero Photo ready to store, all JPEG: the 4:3 crop at both sizes, the full frame, and where the crop sits in it.
-export interface NewPhoto {
+// A 4:3 crop ready to store, JPEG at both sizes, and where it sits in the original.
+export interface CroppedPhoto {
   large: Blob;
   small: Blob;
-  original: Blob;
   crop: CropRect;
+}
+
+// A Hero Photo new to the store: a crop with its full frame, also JPEG.
+export interface NewPhoto extends CroppedPhoto {
+  original: Blob;
 }
 
 export type SaveResult = { ok: true; slug: string } | { ok: false };
@@ -53,7 +57,10 @@ export interface RecipeStore {
   save(recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult>;
   // Replaces every field of the Recipe at this Slug, all or nothing; the Slug never changes.
   // A photo replaces the one it has, null removes it, and without either it is kept.
-  update(slug: string, recipe: NewRecipe, photo?: NewPhoto | null): Promise<SaveResult>;
+  // A crop without an original adjusts the photo it has, and fails if it has none.
+  update(slug: string, recipe: NewRecipe, photo?: NewPhoto | CroppedPhoto | null): Promise<SaveResult>;
+  // For a logged-in Admin: a Hero Photo's uncropped original, by its heroOriginalPath. Throws if it cannot be read.
+  getOriginalPhoto(originalPath: string): Promise<Blob>;
   // For a logged-in Admin: every Archived Recipe, newest first. Throws if they cannot be read.
   getArchivedRecipes(): Promise<Recipe[]>;
   // The next three answer false if nothing changed.

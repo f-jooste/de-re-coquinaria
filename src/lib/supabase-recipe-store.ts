@@ -8,7 +8,7 @@ import {
 import { RECIPE_COLUMNS, toRecipe, type RecipeRow } from './supabase-recipe-row';
 import type { Recipe } from './recipe-source';
 import type {
-  EmailLink, LogInResult, NewPhoto, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
+  CroppedPhoto, EmailLink, LogInResult, NewPhoto, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
 } from './recipe-store';
 
 // The session lives in the client's storage (localStorage in a browser), so it survives restarts.
@@ -130,7 +130,7 @@ export class SupabaseRecipeStore implements RecipeStore {
     );
   }
 
-  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto | null): Promise<SaveResult> {
+  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto | CroppedPhoto | null): Promise<SaveResult> {
     let before: HeroColumns | null = null;
     // Looked up first, as the write forgets them.
     if (photo !== undefined) {
@@ -143,14 +143,22 @@ export class SupabaseRecipeStore implements RecipeStore {
       if (error) return { ok: false };
       before = data;
     }
+    const current = before?.hero_original_path;
+    if (photo && !('original' in photo) && !current) return { ok: false };
 
     let after: HeroColumns = {};
     const result = await this.withPhoto(photo, (hero) => {
       after = hero;
       return this.write('update_recipe', { target_slug: slug, recipe: { ...toPayload(recipe), ...hero } });
-    });
+    }, current);
     if (result.ok && before) await this.removeFiles(unusedFiles(toPaths(before), toPaths(after)));
     return result;
+  }
+
+  async getOriginalPhoto(originalPath: string): Promise<Blob> {
+    const { data, error } = await this.client.storage.from(ORIGINAL_BUCKET).download(originalPath);
+    if (error) throw new Error(`Supabase: failed to read the original photo: ${error.message}`);
+    return data;
   }
 
   async getArchivedRecipes(): Promise<Recipe[]> {
@@ -204,19 +212,23 @@ export class SupabaseRecipeStore implements RecipeStore {
   }
 
   // Uploads the photo's files, then writes the Recipe naming them; removes them again if it was not written.
+  // `current` is the original a crop on its own belongs to.
   private async withPhoto(
-    photo: NewPhoto | null | undefined,
+    photo: NewPhoto | CroppedPhoto | null | undefined,
     write: (hero: HeroColumns) => Promise<WriteResult>,
+    current?: string | null,
   ): Promise<SaveResult> {
     if (photo === undefined) return (await write({})).result;
     // The crop is left out: a JSON null would be stored as one, not as SQL null.
     if (photo === null) return (await write({ hero_path: null, hero_original_path: null })).result;
 
-    const { heroPath, heroOriginalPath } = newPhotoPaths();
+    const paths = newPhotoPaths();
+    const heroPath = paths.heroPath;
+    const heroOriginalPath = 'original' in photo ? paths.heroOriginalPath : current!;
     const files = [
       { bucket: PHOTO_BUCKET, name: croppedFile(heroPath, 1200), blob: photo.large },
       { bucket: PHOTO_BUCKET, name: croppedFile(heroPath, 400), blob: photo.small },
-      { bucket: ORIGINAL_BUCKET, name: heroOriginalPath, blob: photo.original },
+      ...('original' in photo ? [{ bucket: ORIGINAL_BUCKET, name: heroOriginalPath, blob: photo.original }] : []),
     ];
     // All settled before any removal, so none lands after it.
     const uploads = await Promise.allSettled(

@@ -69,6 +69,7 @@ export default function EditRecipeForm({ categories, store = getRecipeStore(), n
       save={(changed, photo) => store.update(recipe.slug, changed, photo)}
       loadLinkable={async () => (await store.getAllRecipes()).filter((other) => other.slug !== recipe.slug)}
       editing={recipe}
+      loadOriginal={(path) => store.getOriginalPhoto(path)}
       decodePhoto={decodePhoto}
       loggedIn={loggedIn}
       loggedOut={loggedOut}

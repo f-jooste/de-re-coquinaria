@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreCrop, cropPixels, fitWithin, FULL_FRAME } from './photo-crop';
+import { centreCrop, cropPixels, fitWithin, FULL_FRAME, panCrop, zoomCrop, zoomOf, type CropRect } from './photo-crop';
 
 describe('centreCrop', () => {
   it.each([
@@ -28,5 +28,44 @@ describe('cropPixels', () => {
     expect(cropPixels(4000, 2000, { x: 0.25, y: 0, width: 0.5, height: 0.75 }, 1200)).toEqual({
       sx: 1000, sy: 0, sw: 2000, sh: 1500, dw: 1200, dh: 900,
     });
+  });
+});
+
+function expectCrop(crop: CropRect, expected: CropRect) {
+  for (const key of ['x', 'y', 'width', 'height'] as const) expect(crop[key]).toBeCloseTo(expected[key]);
+}
+
+describe('panCrop', () => {
+  const crop = { x: 0.25, y: 0.25, width: 0.5, height: 0.5 };
+
+  it('moves against the drag, by a share of what the frame shows', () => {
+    expectCrop(panCrop(crop, 0.2, -0.2), { x: 0.15, y: 0.35, width: 0.5, height: 0.5 });
+  });
+
+  it('stops at the edges, so the frame stays filled', () => {
+    expectCrop(panCrop(crop, 9, -9), { x: 0, y: 0.5, width: 0.5, height: 0.5 });
+  });
+});
+
+describe('zoomCrop', () => {
+  // A 4000 by 2000 photo, whose widest crop is two thirds of its width.
+  const whole = { x: 1 / 6, y: 0, width: 2 / 3, height: 1 };
+  const twice = { x: 1 / 3, y: 0.25, width: 1 / 3, height: 0.5 };
+
+  it('zooms about the middle of the frame', () => {
+    expectCrop(zoomCrop(4000, 2000, whole, 2), twice);
+  });
+
+  it('keeps the point under the pointer where it is', () => {
+    expectCrop(zoomCrop(4000, 2000, whole, 2, { x: 0, y: 1 }), { x: 1 / 6, y: 0.5, width: 1 / 3, height: 0.5 });
+  });
+
+  it('never zooms out past a filled frame', () => {
+    expectCrop(zoomCrop(4000, 2000, twice, 0.1), whole);
+    expectCrop(zoomCrop(4000, 2000, { x: 0, y: 0, width: 1 / 3, height: 0.5 }, 0.5), { x: 0, y: 0, width: 2 / 3, height: 1 });
+  });
+
+  it('stops at four times', () => {
+    expect(zoomOf(4000, 2000, zoomCrop(4000, 2000, whole, 99))).toBeCloseTo(4);
   });
 });
