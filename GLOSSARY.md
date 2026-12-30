@@ -39,6 +39,14 @@ A freeform label used to discover Recipes across Categories.
 **Hero Photo**:
 The single photo representing a Recipe.
 
+**Sub-heading**:
+A line that names the group of ingredients or steps after it, such as "For the sauce:". It is not itself an ingredient or a step.
+_Avoid_: Section, group
+
+**Recipe Link**:
+A mention of another Recipe within an ingredient, step or note that leads the reader to it.
+_Avoid_: Related recipe, sub-recipe
+
 **Live View**:
 A Recipe shown to an Admin as it currently stands, ahead of what Visitors see.
 _Avoid_: Preview
