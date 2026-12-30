@@ -99,6 +99,18 @@ describe('EditRecipeForm', () => {
     expect(store.recipes).toMatchObject([{ slug: 'miso-salmon', title: 'Miso trout', status: 'published', prepMinutes: 0 }]);
   });
 
+  it('saves a °C inserted into the prefilled Notes', async () => {
+    const store = await makeStore();
+    const navigate = await renderEdit(store);
+
+    (screen.getByLabelText(/^Notes/) as HTMLTextAreaElement).setSelectionRange(4, 4);
+    click('Insert °C in Notes');
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].notes).toBe('Good°C cold.');
+  });
+
   it.each([
     ['published', 'Back to Draft', 'draft'],
     ['draft', 'Publish', 'published'],

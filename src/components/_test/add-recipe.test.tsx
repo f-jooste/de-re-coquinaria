@@ -163,3 +163,48 @@ describe('AddRecipeForm', () => {
     expect(store.recipes).toEqual([]);
   });
 });
+
+describe('the °C button', () => {
+  const field = (label: RegExp) => screen.getByLabelText(label) as HTMLTextAreaElement;
+
+  it.each(['Steps', 'Notes'])('replaces the selection in %s and leaves the cursor after it', async (name) => {
+    await renderForm(await adminStore());
+    const textarea = field(new RegExp(`^${name}`));
+    type(new RegExp(`^${name}`), 'Bake at 180 degrees.');
+    textarea.setSelectionRange(11, 19);
+
+    toggle(`Insert °C in ${name}`);
+
+    expect(textarea.value).toBe('Bake at 180°C.');
+    expect(document.activeElement).toBe(textarea);
+    expect([textarea.selectionStart, textarea.selectionEnd]).toEqual([13, 13]);
+  });
+
+  it('is not offered on Ingredients', async () => {
+    await renderForm(await adminStore());
+    expect(screen.getAllByRole('button', { name: /°C/ }).map((b) => b.getAttribute('aria-label')))
+      .toEqual(['Insert °C in Steps', 'Insert °C in Notes']);
+  });
+
+  it('saves what it inserted, without submitting the form itself', async () => {
+    const store = await adminStore();
+    const navigate = vi.fn();
+    await renderForm(store, navigate);
+    fillRequired();
+
+    toggle('Insert °C in Steps');
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(store.recipes).toHaveLength(0);
+
+    publish();
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].steps).toEqual(['Boil.', 'Chill.°C']);
+  });
+
+  it('leaves typed text as it is', async () => {
+    await renderForm(await adminStore());
+    type(/^Steps/, 'Bake at 180 degrees, 180 C, 180oC.');
+    expect(field(/^Steps/).value).toBe('Bake at 180 degrees, 180 C, 180oC.');
+  });
+});

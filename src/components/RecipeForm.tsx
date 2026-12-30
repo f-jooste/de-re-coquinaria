@@ -1,5 +1,6 @@
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { withBase } from '../lib/base-path';
+import { insertAtCursor } from '../lib/insert-at-cursor';
 import { parseRecipeForm, type RecipeFormFields } from '../lib/recipe-form';
 import type { CategoryDefinition } from '../lib/recipe-source';
 import type { NewRecipe, SaveResult } from '../lib/recipe-store';
@@ -38,10 +39,26 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
 
   const bind = (name: TextField) => ({
     id: name,
+    name,
     className: 'input',
     value: fields[name],
     onChange: (event: { target: { value: string } }) => setFields((f) => ({ ...f, [name]: event.target.value })),
   });
+
+  function degreeButton(name: 'steps' | 'notes', label: string) {
+    return (
+      <div className="recipe-form-tools">
+        <button type="button" className="chip chip-lg" aria-label={`Insert °C in ${label}`}
+          onClick={(event) => {
+            const field = event.currentTarget.form!.elements.namedItem(name) as HTMLTextAreaElement;
+            const value = insertAtCursor(field, '°C');
+            setFields((f) => ({ ...f, [name]: value }));
+          }}>
+          °C
+        </button>
+      </div>
+    );
+  }
 
   function toggleCategory(slug: string) {
     setFields((f) => ({
@@ -93,6 +110,7 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
         <label className="label" htmlFor="steps">Steps <span className="req">*</span></label>
         <p className="hint">One per line.</p>
         <textarea {...bind('steps')} rows={8} />
+        {degreeButton('steps', 'Steps')}
       </div>
       <fieldset className="recipe-form-categories">
         <legend className="label">Categories <span className="req">*</span></legend>
@@ -128,6 +146,7 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
       <div>
         <label className="label" htmlFor="notes">Notes</label>
         <textarea {...bind('notes')} rows={3} />
+        {degreeButton('notes', 'Notes')}
       </div>
       {problems.length > 0 && (
         <div className="err" role="alert">
