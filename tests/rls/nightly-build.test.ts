@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { anonClient, serviceClient, signedInClient } from './harness';
+import { anonClient, runSqlAs, serviceClient, signedInClient } from './harness';
 
 const svc = serviceClient();
 
@@ -87,6 +87,7 @@ describe('nightly_build_decision', () => {
 const FUNCTIONS: [string, object?][] = [
   ['nightly_build_night', { at_time: NOW }],
   ['nightly_build_decision', { at_time: NOW, answer: null }],
+  ['nightly_build_workflow_url'],
   ['trigger_nightly_build'],
   ['check_nightly_build'],
   ['handle_nightly_build_answer'],
@@ -116,10 +117,17 @@ describe('access to the nightly build', () => {
     if (admin) await svc.auth.admin.deleteUser(admin.userId);
   });
 
+  // Vault isn't exposed by the API, so this asks the database itself.
+  const readToken = 'perform * from vault.decrypted_secrets';
+
+  it('lets the database owner read the token from Vault', () => {
+    expect(runSqlAs('postgres', readToken)).toEqual({ ok: true, output: expect.any(String) });
+  });
+
   describe.each([
     ['anon', () => anonClient()],
     ['authenticated', () => admin.client],
-  ])('as %s', (_, client) => {
+  ] as const)('as %s', (role, client) => {
     it.each(FUNCTIONS)('cannot call %s', async (fn, args) => {
       expect((await client().rpc(fn, args)).error?.code).toBe('42501');
     });
@@ -129,10 +137,10 @@ describe('access to the nightly build', () => {
       expect((await client().from('nightly_build').update({ done_night: NOW }).eq('id', true)).error?.code).toBe('42501');
     });
 
-    it('cannot read the token from Vault', async () => {
-      const { data, error } = await client().schema('vault').from('decrypted_secrets').select();
-      expect(error).not.toBeNull();
-      expect(data).toBeNull();
+    it('cannot read the token from Vault', () => {
+      const { ok, output } = runSqlAs(role, readToken);
+      expect(ok).toBe(false);
+      expect(output).toContain('permission denied');
     });
   });
 });

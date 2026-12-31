@@ -49,6 +49,12 @@ language sql stable set search_path = public as $$
   where name = 'github_actions_token';
 $$;
 
+-- GitHub's API for the Build workflow.
+create function nightly_build_workflow_url() returns text
+language sql immutable set search_path = public as $$
+  select 'https://api.github.com/repos/f-jooste/de-re-coquinaria/actions/workflows/build.yml';
+$$;
+
 -- Returns the pg_net request id, or null if nothing was sent.
 create function trigger_nightly_build() returns bigint
 language plpgsql set search_path = public as $$
@@ -59,7 +65,7 @@ begin
     return null;
   end if;
   return net.http_post(
-    url := 'https://api.github.com/repos/f-jooste/de-re-coquinaria/actions/workflows/build.yml/dispatches',
+    url := nightly_build_workflow_url() || '/dispatches',
     body := '{"ref": "main"}',
     headers := headers,
     timeout_milliseconds := 10000
@@ -82,7 +88,7 @@ begin
   end if;
 
   new_id := net.http_get(
-    url := 'https://api.github.com/repos/f-jooste/de-re-coquinaria/actions/workflows/build.yml/runs',
+    url := nightly_build_workflow_url() || '/runs',
     params := jsonb_build_object(
       'branch', 'main',
       'created', '>=' || to_char(night at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
@@ -110,7 +116,8 @@ begin
     return null;
   end if;
 
-  update nightly_build set request_id = null, requested_at = null;
+  -- A check made since the read above keeps its request, to be handled next time.
+  update nightly_build set request_id = null, requested_at = null where request_id = pending.request_id;
 
   -- An answer from before 03:00 says nothing about the new night.
   if nightly_build_night(pending.requested_at) <> nightly_build_night(now()) then
@@ -135,6 +142,7 @@ revoke execute on function
   nightly_build_night(timestamptz),
   nightly_build_decision(timestamptz, jsonb),
   nightly_build_headers(),
+  nightly_build_workflow_url(),
   trigger_nightly_build(),
   check_nightly_build(),
   handle_nightly_build_answer()

@@ -11,12 +11,13 @@ Status: Recipes live in Supabase and Admins write them in the browser. No Hero P
 
 ## What's here
 
-A nightly build (started by Supabase at 03:00 SAST, also run on every push to `main`) reads every Published Recipe
-from Supabase and renders static pages: one per Recipe, plus the Category, Tag, home,
-all-Recipes and 404 pages. It deploys to GitHub Pages. Search runs client-side against a
-Fuse.js index built from the same data. Every internal link goes through the base-path helper
-(`src/lib/base-path.ts`); a lint script fails the build on a hardcoded internal path, because
-that's what keeps a later host move a config change instead of a rewrite.
+A nightly build (started by Supabase at 03:00 SAST, also run on every push to `main`) reads
+every Published Recipe from Supabase and renders static pages: one per Recipe, plus the
+Category, Tag, home, all-Recipes and 404 pages. It deploys to GitHub Pages. Search runs
+client-side against a Fuse.js index built from the same data. Every internal link goes through
+the base-path helper (`src/lib/base-path.ts`); a lint script fails the build on a hardcoded
+internal path, because that's what keeps a later host move a config change instead of a
+rewrite.
 
 The build reads through the `RecipeSource` interface (`src/lib/recipe-source.ts`). Everything an
 Admin does in the browser goes through `RecipeStore` (`src/lib/recipe-store.ts`).

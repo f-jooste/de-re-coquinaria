@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 // Reads a required env var or throws.
@@ -32,6 +33,13 @@ export async function signedInClient(): Promise<{ client: SupabaseClient; access
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   if (error || !data.session) throw error ?? new Error('no session');
   return { client, accessToken: data.session.access_token, userId: created.data.user.id };
+}
+
+// Runs one PL/pgSQL statement on the local database as the given Postgres role, bypassing the API.
+export function runSqlAs(role: 'postgres' | 'anon' | 'authenticated', statement: string) {
+  const sql = `do $$ begin set local role ${role}; ${statement}; end $$`;
+  const r = spawnSync('npx', ['supabase', 'db', 'query', '--local', sql], { encoding: 'utf8' });
+  return { ok: r.status === 0, output: `${r.stdout}${r.stderr}` };
 }
 
 // Decodes a JWT payload without verifying.
