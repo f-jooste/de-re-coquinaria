@@ -63,4 +63,11 @@ describe('All-recipes page', () => {
     const html = await renderAllRecipes([{ slug: 'a', categories: ['lunch'] }]);
     expect(html).toContain('Lunch');
   });
+
+  it('shows the small Hero Photo on a card', async () => {
+    const html = await renderAllRecipes([
+      { hero: { path: 'abc', originalPath: 'def.jpg', crop: { x: 0, y: 0, width: 1, height: 1 } } },
+    ]);
+    expect(html).toMatch(/<img[^>]*src="[^"]*\/recipe-photos\/abc-400\.jpg"/);
+  });
 });

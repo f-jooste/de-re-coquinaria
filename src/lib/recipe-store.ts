@@ -1,3 +1,4 @@
+import type { CropRect } from './photo-crop';
 import type { Recipe } from './recipe-source';
 
 export type LogInResult = 'ok' | 'wrong-credentials' | 'unavailable';
@@ -19,6 +20,18 @@ export type NewRecipe = Pick<
   | 'prepMinutes' | 'cookMinutes' | 'servings' | 'notes' | 'status'
 >;
 
+// A 4:3 crop ready to store, JPEG at both sizes, and where it sits in the original.
+export interface CroppedPhoto {
+  large: Blob;
+  small: Blob;
+  crop: CropRect;
+}
+
+// A Hero Photo new to the store: a crop with its full frame, also JPEG.
+export interface NewPhoto extends CroppedPhoto {
+  original: Blob;
+}
+
 export type SaveResult = { ok: true; slug: string } | { ok: false };
 
 // Everything an Admin does in the browser goes through this; UI code never calls Supabase directly.
@@ -39,15 +52,21 @@ export interface RecipeStore {
   // For a logged-in Admin: every Recipe not Archived, Drafts included, newest first. Throws if they cannot be read.
   getAllRecipes(): Promise<Recipe[]>;
   // Creates the Recipe with its Categories and Tags, all or nothing. An existing Tag keeps its name.
-  save(recipe: NewRecipe): Promise<SaveResult>;
+  // A failed save stores no Recipe, and removes the photo's files where it can.
+  // Files a Recipe stops naming are deleted once it is written; failing to delete them fails nothing.
+  save(recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult>;
   // Replaces every field of the Recipe at this Slug, all or nothing; the Slug never changes.
-  update(slug: string, recipe: NewRecipe): Promise<SaveResult>;
+  // A photo replaces the one it has, null removes it, and without either it is kept.
+  // A crop without an original adjusts the photo it has, and fails if it has none.
+  update(slug: string, recipe: NewRecipe, photo?: NewPhoto | CroppedPhoto | null): Promise<SaveResult>;
+  // For a logged-in Admin: a Hero Photo's uncropped original, by its heroOriginalPath. Throws if it cannot be read.
+  getOriginalPhoto(originalPath: string): Promise<Blob>;
   // For a logged-in Admin: every Archived Recipe, newest first. Throws if they cannot be read.
   getArchivedRecipes(): Promise<Recipe[]>;
   // The next three answer false if nothing changed.
   // Archiving and restoring leave the Draft or Published status as it was.
   archive(slug: string): Promise<boolean>;
   restore(slug: string): Promise<boolean>;
-  // Only an Archived Recipe can be deleted.
+  // Only an Archived Recipe can be deleted. Its photo's files go with it.
   deleteForever(slug: string): Promise<boolean>;
 }

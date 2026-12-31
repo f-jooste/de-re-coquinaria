@@ -88,6 +88,25 @@ describe('EditRecipeForm', () => {
     expect(screen.getByRole('button', { name: 'Lunch' }).getAttribute('aria-pressed')).toBe('false');
   });
 
+  it('explains the Sub-heading rule beside Steps', async () => {
+    await renderEdit(await makeStore());
+
+    const field = screen.getByLabelText(/^Steps/).parentElement!;
+    expect(field.textContent).toContain('End a line with “:” to make it a sub-heading.');
+  });
+
+  it('keeps step Sub-headings unchanged through an edit', async () => {
+    const store = await makeStore();
+    const steps = ['For the glaze:', 'Whisk.', 'To finish:', 'Grill.'];
+    store.recipes[0].steps = steps;
+    const navigate = await renderEdit(store);
+
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].steps).toEqual(steps);
+  });
+
   it('saves a rename at the same address and returns to it', async () => {
     const store = await makeStore();
     const navigate = await renderEdit(store);
@@ -97,6 +116,18 @@ describe('EditRecipeForm', () => {
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(withBase('/recipes/miso-salmon/')));
     expect(store.recipes).toMatchObject([{ slug: 'miso-salmon', title: 'Miso trout', status: 'published', prepMinutes: 0 }]);
+  });
+
+  it('saves a °C inserted into the prefilled Notes', async () => {
+    const store = await makeStore();
+    const navigate = await renderEdit(store);
+
+    (screen.getByLabelText(/^Notes/) as HTMLTextAreaElement).setSelectionRange(4, 4);
+    click('Insert °C in Notes');
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].notes).toBe('Good°C cold.');
   });
 
   it.each([
@@ -121,6 +152,22 @@ describe('EditRecipeForm', () => {
 
     await waitFor(() => expect(navigate).toHaveBeenCalled());
     expect(store.recipes[0].status).toBe('draft');
+  });
+
+  it('keeps Recipe Links as they were written', async () => {
+    const store = await makeStore();
+    const lines = {
+      ingredients: ['2 tbsp [green sauce](salsa-verde)'],
+      steps: ['Serve with [rice](gone).'],
+      notes: 'See [tacos](tacos).',
+    };
+    store.recipes[0] = { ...store.recipes[0], ...lines };
+    const navigate = await renderEdit(store);
+
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0]).toMatchObject(lines);
   });
 
   it('keeps the typed text when the save fails', async () => {

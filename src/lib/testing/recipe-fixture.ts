@@ -30,7 +30,7 @@ export function makeRecipe(overrides: RecipeOverrides = {}): Recipe {
     cookMinutes: null,
     servings: null,
     notes: null,
-    heroPath: null,
+    hero: null,
     status: 'published',
     archivedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',

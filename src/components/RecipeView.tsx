@@ -1,25 +1,50 @@
 import type { ReactNode } from 'react';
 import ArchivedBadge from './ArchivedBadge';
 import DraftBadge from './DraftBadge';
+import PhotoTile from './PhotoTile';
+import { LARGE_PHOTO_WIDTH } from '../lib/photo-files';
 import { categoryDisplayName } from '../lib/category-display-name';
 import { withBase } from '../lib/base-path';
-import { placeholderTile } from '../lib/placeholder-tile';
-import { parseIngredientLines } from '../lib/ingredient-lines';
+import { parseRecipeLinks, plainText } from '../lib/recipe-links';
+import { parseRecipeLines, parseStepLines } from '../lib/recipe-lines';
 import type { Recipe } from '../lib/recipe-source';
+import { tickKeys } from '../lib/ticks';
+import { useTicks } from './use-ticks';
 import './RecipeView.css';
 
 interface Props {
   recipe: Recipe;
+  // The Slugs this reader can open; a Recipe Link to any other shows as plain words.
+  openable?: readonly string[];
   // Admin controls, shown under the title.
   actions?: ReactNode;
 }
 
 // The Recipe page body, from whatever Recipe it is handed: the static build and the browser share it.
-export default function RecipeView({ recipe, actions }: Props) {
+export default function RecipeView({ recipe, openable = [], actions }: Props) {
   const breadcrumbCategorySlug = recipe.categories[0];
-  const tile = placeholderTile(recipe.title);
-  const ingredientLines = parseIngredientLines(recipe.ingredients);
+  const ingredientLines = parseRecipeLines(recipe.ingredients);
+  const stepLines = parseStepLines(recipe.steps);
+  const ingredientKeys = tickKeys('ingredient', recipe.ingredients);
+  const stepKeys = tickKeys('step', recipe.steps);
+  const ticks = useTicks(recipe.slug);
   const hasTimesOrServings = recipe.prepMinutes !== null || recipe.cookMinutes !== null || recipe.servings !== null;
+
+  const linked = (line: string) =>
+    parseRecipeLinks(line).map(({ text, slug }, index) =>
+      slug !== null && openable.includes(slug) ? <a key={index} href={withBase(`/recipes/${slug}/`)}>{text}</a> : text,
+    );
+
+  // An ingredient or step. The label is only a bigger tap target: it holds no text, so tapping the line does not tick it.
+  const tickable = (index: number, text: string, key: string, number?: number) => (
+    <li key={index} className={ticks.isTicked(key) ? 'ticked' : undefined} value={number}>
+      <label className="tick">
+        <input type="checkbox" aria-label={plainText(text)} autoComplete="off" checked={ticks.isTicked(key)}
+          onChange={() => ticks.toggle(key)} />
+      </label>
+      <span className="line-text">{linked(text)}</span>
+    </li>
+  );
 
   return (
     <div className="wrap recipe-page">
@@ -71,28 +96,32 @@ export default function RecipeView({ recipe, actions }: Props) {
             </div>
           </div>
 
-          <div className="recipe-photo" style={{ background: tile.bg, color: tile.fg }}>
-            {tile.initial}
-          </div>
+          <PhotoTile recipe={recipe} width={LARGE_PHOTO_WIDTH} className="recipe-photo" />
         </div>
 
         <hr className="rule" />
+
+        <button type="button" className="btn btn-secondary clear-ticks" onClick={ticks.clear}>Clear ticks</button>
 
         <div className="split">
           <div>
             <h2 className="recipe-section-title">Ingredients</h2>
             <ul className="ing">
-              {ingredientLines.map((line, index) => (
-                <li key={index} className={line.heading ? 'ing-h' : undefined}>{line.text}</li>
-              ))}
+              {ingredientLines.map((line, index) =>
+                line.heading
+                  ? <li key={index} className="ing-h">{linked(line.text)}</li>
+                  : tickable(index, line.text, ingredientKeys[index]),
+              )}
             </ul>
           </div>
           <div>
             <h2 className="recipe-section-title">Steps</h2>
             <ol className="steps">
-              {recipe.steps.map((step, index) => (
-                <li key={index}><span>{step}</span></li>
-              ))}
+              {stepLines.map((line, index) =>
+                line.heading
+                  ? <li key={index} className="steps-h"><span>{linked(line.text)}</span></li>
+                  : tickable(index, line.text, stepKeys[index], line.number ?? undefined),
+              )}
             </ol>
           </div>
         </div>
@@ -100,7 +129,7 @@ export default function RecipeView({ recipe, actions }: Props) {
         {recipe.notes && (
           <div className="recipe-notes">
             <div className="sec-label recipe-notes-label">Notes</div>
-            <p className="recipe-notes-text">{recipe.notes}</p>
+            <p className="recipe-notes-text">{linked(recipe.notes)}</p>
           </div>
         )}
       </div>

@@ -27,7 +27,7 @@ create table recipes (
   cook_minutes  smallint check (cook_minutes >= 0),
   servings      smallint check (servings > 0),
   notes         text,
-  hero_path     text,                                    -- storage path, sans size suffix
+  hero_path     text,                                    -- cropped photo's storage path, sans size suffix
   status        text not null default 'draft' check (status in ('draft', 'published')),
   archived_at   timestamptz,                             -- soft delete; null = live
   created_at    timestamptz not null default now(),
@@ -99,5 +99,5 @@ create policy admin_recipe_categories on recipe_categories for all to authentica
 create policy admin_recipe_tags on recipe_tags for all to authenticated
   using (true) with check (true);
 
--- Storage: bucket 'recipe-photos', public read, authenticated write.
--- Objects land at recipes/{recipe_id}/hero-1200.webp and hero-400.webp.
+-- Storage (see the hero_photos migration): public bucket 'recipe-photos' holds {hero_path}-1200.jpg
+-- and {hero_path}-400.jpg; private bucket 'recipe-originals' holds {hero_original_path}. Names are random.

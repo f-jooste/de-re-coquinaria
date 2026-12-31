@@ -17,7 +17,8 @@ export default function LiveNotFound({ children, store = getRecipeStore(), pathn
   const [slug, setSlug] = useState<string | null>(null);
   // Read after mounting: the static build has no address to read.
   useEffect(() => setSlug(recipeSlugFromPath(pathname ?? window.location.pathname)), [pathname]);
-  const live = useLiveRecipe(store, slug);
+  const { live, openable } = useLiveRecipe(store, slug);
 
-  return live ? <RecipeView recipe={live} actions={<RecipeActions recipe={live} store={store} />} /> : children;
+  if (!live) return children;
+  return <RecipeView recipe={live} openable={openable} actions={<RecipeActions recipe={live} store={store} />} />;
 }

@@ -14,4 +14,20 @@ describe('RecipeView in the browser', () => {
     rerender(<RecipeView recipe={makeRecipe({ title: 'Miso trout' })} />);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Miso trout');
   });
+
+  it('shows a colon-suffixed step as an unnumbered Sub-heading, restarting the numbers under each', () => {
+    const steps = ['Heat the oven.', 'For the sauce:  ', 'Chop.', 'Simmer.', 'To finish:', 'Serve.'];
+    render(<RecipeView recipe={makeRecipe({ ingredients: ['1 egg'], steps })} />);
+
+    const list = screen.getByRole('heading', { name: 'Steps' }).parentElement!;
+    const shown = [...list.querySelectorAll('li')].map((li) => [li.textContent?.trim(), li.getAttribute('value'), li.className]);
+    expect(shown).toEqual([
+      ['Heat the oven.', '1', ''],
+      ['For the sauce:', null, 'steps-h'],
+      ['Chop.', '1', ''],
+      ['Simmer.', '2', ''],
+      ['To finish:', null, 'steps-h'],
+      ['Serve.', '1', ''],
+    ]);
+  });
 });

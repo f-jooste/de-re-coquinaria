@@ -1,6 +1,7 @@
 import DraftBadge from './DraftBadge';
+import PhotoTile from './PhotoTile';
+import { SMALL_PHOTO_WIDTH } from '../lib/photo-files';
 import { withBase } from '../lib/base-path';
-import { placeholderTile } from '../lib/placeholder-tile';
 import { recipeMetaLine } from '../lib/recipe-meta';
 import { categoryDisplayName } from '../lib/category-display-name';
 import type { Recipe } from '../lib/recipe-source';
@@ -13,14 +14,13 @@ interface Props {
 }
 
 export default function RecipeCard({ recipe, showCategories = false }: Props) {
-  const tile = placeholderTile(recipe.title);
   const meta = recipeMetaLine(recipe);
   const tagSlugs = recipe.tags.map((tag) => tag.slug).join(' ');
   const categoryNames = showCategories ? recipe.categories.map(categoryDisplayName).join(' · ') : null;
 
   return (
     <a className="card" href={withBase(`/recipes/${recipe.slug}/`)} data-tags={tagSlugs}>
-      <div className="card-photo" style={{ background: tile.bg, color: tile.fg }}>{tile.initial}</div>
+      <PhotoTile recipe={recipe} width={SMALL_PHOTO_WIDTH} className="card-photo" />
       <div className="card-body">
         <div className="card-title">{recipe.title}</div>
         {recipe.status === 'draft' && <DraftBadge />}

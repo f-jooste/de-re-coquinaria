@@ -1,7 +1,17 @@
+import type { CropRect } from './photo-crop';
+
 // A Tag as rendered: its canonical Slug alongside the display name stored for it.
 export interface TagWithName {
   slug: string;
   name: string;
+}
+
+// A Recipe's Hero Photo, as stored.
+export interface HeroPhoto {
+  // The cropped photo's path without its size suffix.
+  path: string;
+  originalPath: string;
+  crop: CropRect;
 }
 
 // The domain shape of a Recipe, carrying every field from docs/schema.sql.
@@ -14,7 +24,7 @@ export interface Recipe {
   cookMinutes: number | null;
   servings: number | null;
   notes: string | null;
-  heroPath: string | null;
+  hero: HeroPhoto | null;
   status: 'draft' | 'published';
   archivedAt: string | null;
   createdAt: string;

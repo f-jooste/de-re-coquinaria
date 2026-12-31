@@ -1,8 +1,14 @@
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { withBase } from '../lib/base-path';
+import { decodePhotoInBrowser } from '../lib/browser-photo-decoder';
+import type { PhotoDecoder } from '../lib/hero-photo';
+import { insertAtCursor } from '../lib/insert-at-cursor';
 import { parseRecipeForm, type RecipeFormFields } from '../lib/recipe-form';
-import type { CategoryDefinition } from '../lib/recipe-source';
-import type { NewRecipe, SaveResult } from '../lib/recipe-store';
+import type { CategoryDefinition, Recipe } from '../lib/recipe-source';
+import type { CroppedPhoto, NewPhoto, NewRecipe, SaveResult } from '../lib/recipe-store';
+import LineTools from './LineTools';
+import PhotoField, { usePickedPhoto } from './PhotoField';
+import type { LoadRecipes } from './RecipeLinkPicker';
 import './RecipeForm.css';
 
 export type FormCategory = Pick<CategoryDefinition, 'slug' | 'name'>;
@@ -17,7 +23,14 @@ interface Props {
   initial: RecipeFormFields;
   // The first is what Enter does.
   actions: [SaveAction, SaveAction];
-  save: (recipe: NewRecipe) => Promise<SaveResult>;
+  save: (recipe: NewRecipe, photo?: NewPhoto | CroppedPhoto | null) => Promise<SaveResult>;
+  // The Recipes a Recipe Link can be made to.
+  loadLinkable: LoadRecipes;
+  // The Recipe being edited, whose photo can be replaced or removed.
+  editing?: Recipe;
+  // Its photo's original, for adjusting the crop.
+  loadOriginal?: (originalPath: string) => Promise<Blob>;
+  decodePhoto?: PhotoDecoder;
   loggedIn: boolean | null;
   // Stands in for an untouched form when nobody is logged in.
   loggedOut: ReactNode;
@@ -25,22 +38,44 @@ interface Props {
 }
 
 type TextField = Exclude<keyof RecipeFormFields, 'categories'>;
+// The multi-line ones, which have tools below them.
+type LineField = 'ingredients' | 'steps' | 'notes';
 
 // Replaces the history entry, so Back from the Recipe does not return to a spent form.
 const openPage = (url: string) => window.location.replace(url);
 
 // The form behind both adding and editing a Recipe.
-export default function RecipeForm({ categories, initial, actions, save, loggedIn, loggedOut, navigate = openPage }: Props) {
+export default function RecipeForm({ categories, initial, actions, save, loadLinkable, loggedIn, loggedOut,
+  editing, loadOriginal, decodePhoto = decodePhotoInBrowser, navigate = openPage,
+}: Props) {
   const [untouched] = useState(initial);
   const [fields, setFields] = useState(untouched);
   const [problems, setProblems] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
+  const picked = usePickedPhoto(decodePhoto);
+  const busy = pending || picked.preparing;
+  const [linking, setLinking] = useState<LineField | null>(null);
 
   const bind = (name: TextField) => ({
     id: name,
+    name,
     className: 'input',
     value: fields[name],
     onChange: (event: { target: { value: string } }) => setFields((f) => ({ ...f, [name]: event.target.value })),
+  });
+
+  function insert(field: HTMLTextAreaElement, text: string) {
+    const value = insertAtCursor(field, text);
+    setFields((f) => ({ ...f, [field.name]: value }));
+  }
+
+  const tools = (name: LineField, label: string) => ({
+    field: name,
+    label,
+    linking: linking === name,
+    onLinking: (open: boolean) => setLinking(open ? name : null),
+    loadLinkable,
+    onInsert: insert,
   });
 
   function toggleCategory(slug: string) {
@@ -51,6 +86,8 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
   }
 
   async function submit(status: NewRecipe['status']) {
+    // Enter gets past a disabled button.
+    if (busy) return;
     const parsed = parseRecipeForm(fields, status);
     if (!parsed.ok) {
       setProblems(parsed.problems);
@@ -58,10 +95,13 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
     }
     setProblems([]);
     setPending(true);
-    const result = await save(parsed.recipe).catch(() => ({ ok: false }) as const);
+    const result = await picked.photoToSave()
+      .then((photo) => save(parsed.recipe, photo))
+      .catch(() => ({ ok: false }) as const);
     if (!result.ok) {
       setPending(false);
-      setProblems(['Could not save. Your text is still here: check your connection and try again.']);
+      const kept = picked.framing ? 'text and photo are' : 'text is';
+      setProblems([`Could not save. Your ${kept} still here: check your connection and try again.`]);
       return;
     }
     // Still pending, so a second tap cannot save twice while the page loads.
@@ -76,7 +116,7 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
   }
 
   // A failed save must not unmount the typed text, even if the session lapsed; hence only an untouched form is replaced.
-  if (!loggedIn && fields === untouched) return loggedIn === null ? null : loggedOut;
+  if (!loggedIn && fields === untouched && !picked.framing && !picked.removed && !picked.preparing) return loggedIn === null ? null : loggedOut;
 
   return (
     <form className="recipe-form" method="post" noValidate onSubmit={handleSubmit}>
@@ -88,11 +128,13 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
         <label className="label" htmlFor="ingredients">Ingredients <span className="req">*</span></label>
         <p className="hint">One per line. End a line with “:” to make it a sub-heading.</p>
         <textarea {...bind('ingredients')} rows={8} />
+        <LineTools {...tools('ingredients', 'Ingredients')} />
       </div>
       <div>
         <label className="label" htmlFor="steps">Steps <span className="req">*</span></label>
-        <p className="hint">One per line.</p>
+        <p className="hint">One per line. End a line with “:” to make it a sub-heading.</p>
         <textarea {...bind('steps')} rows={8} />
+        <LineTools {...tools('steps', 'Steps')} degrees />
       </div>
       <fieldset className="recipe-form-categories">
         <legend className="label">Categories <span className="req">*</span></legend>
@@ -128,17 +170,19 @@ export default function RecipeForm({ categories, initial, actions, save, loggedI
       <div>
         <label className="label" htmlFor="notes">Notes</label>
         <textarea {...bind('notes')} rows={3} />
+        <LineTools {...tools('notes', 'Notes')} degrees />
       </div>
+      <PhotoField picked={picked} recipe={editing} loadOriginal={loadOriginal} />
       {problems.length > 0 && (
         <div className="err" role="alert">
           {problems.map((problem) => <p key={problem}>{problem}</p>)}
         </div>
       )}
       <div className="recipe-form-actions">
-        <button type="submit" className="btn btn-primary" disabled={pending}>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
           {primary.label}
         </button>
-        <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => void submit(secondary.status)}>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void submit(secondary.status)}>
           {secondary.label}
         </button>
       </div>

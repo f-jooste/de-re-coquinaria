@@ -32,5 +32,5 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx supabase start -x realtime,storage-api,imgproxy,edge-runtime,logflare,vector,studio,mailpit
+      - run: npx supabase start -x realtime,imgproxy,edge-runtime,logflare,vector,studio,mailpit
       - run: npm run test:rls

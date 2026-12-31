@@ -2,10 +2,11 @@ import { isAuthRetryableFetchError, isAuthSessionMissingError, type SupabaseClie
 import { createLinkClient, supabase } from './supabase-client';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
+import { ORIGINAL_BUCKET, photoUpload, unusedFiles, type PhotoFile, type PhotoPaths } from './photo-files';
 import { RECIPE_COLUMNS, toRecipe, type RecipeRow } from './supabase-recipe-row';
 import type { Recipe } from './recipe-source';
 import type {
-  EmailLink, LogInResult, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
+  CroppedPhoto, EmailLink, LogInResult, NewPhoto, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
 } from './recipe-store';
 
 // The session lives in the client's storage (localStorage in a browser), so it survives restarts.
@@ -13,6 +14,10 @@ export class SupabaseRecipeStore implements RecipeStore {
   // The link whose token is used up but which has not yet logged this device in.
   // `sent` is a password that may already be in place.
   private exchange: { tokenHash: string; client: SupabaseClient; sent: string | null } | null = null;
+
+  // By Slug: the photos a Recipe named before a write whose answer was lost. It may have landed, so that a
+  // retry no longer finds them on the row; their files are deleted once a later write is known to have landed.
+  private readonly unconfirmed = new Map<string, Array<PhotoPaths | null>>();
 
   constructor(
     private readonly client: SupabaseClient = supabase,
@@ -121,12 +126,52 @@ export class SupabaseRecipeStore implements RecipeStore {
     return sortNewestFirst(data.map(toRecipe));
   }
 
-  async save(recipe: NewRecipe): Promise<SaveResult> {
-    return this.write('save_recipe', { recipe: { ...toPayload(recipe), slug: recipeSlug(recipe.title) } });
+  async save(recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult> {
+    return this.withPhoto(photo, (hero) =>
+      this.write('save_recipe', { recipe: { ...toPayload(recipe), ...hero, slug: recipeSlug(recipe.title) } }),
+    );
   }
 
-  async update(slug: string, recipe: NewRecipe): Promise<SaveResult> {
-    return this.write('update_recipe', { target_slug: slug, recipe: toPayload(recipe) });
+  async update(slug: string, recipe: NewRecipe, photo?: NewPhoto | CroppedPhoto | null): Promise<SaveResult> {
+    let before: HeroColumns | null = null;
+    // Looked up first, as the write forgets them.
+    if (photo !== undefined) {
+      const { data, error } = await this.client
+        .from('recipes')
+        .select(HERO_PATH_COLUMNS)
+        .eq('slug', slug)
+        .maybeSingle()
+        .overrideTypes<HeroColumns, { merge: false }>();
+      if (error) return { ok: false };
+      before = data;
+    }
+    const current = before?.hero_original_path ?? undefined;
+    if (photo && !('original' in photo) && !current) return { ok: false };
+
+    let after: HeroColumns = {};
+    let lost = false;
+    const result = await this.withPhoto(photo, async (hero) => {
+      after = hero;
+      const written = await this.write('update_recipe', { target_slug: slug, recipe: { ...toPayload(recipe), ...hero } });
+      lost = !written.result.ok && !written.refused;
+      return written;
+    }, current);
+    if (before) {
+      const replaced = [...(this.unconfirmed.get(slug) ?? []), toPaths(before)];
+      if (result.ok) {
+        this.unconfirmed.delete(slug);
+        await this.removeFiles(replaced.flatMap((paths) => unusedFiles(paths, toPaths(after))));
+      } else if (lost) {
+        this.unconfirmed.set(slug, replaced);
+      }
+    }
+    return result;
+  }
+
+  async getOriginalPhoto(originalPath: string): Promise<Blob> {
+    const { data, error } = await this.client.storage.from(ORIGINAL_BUCKET).download(originalPath);
+    if (error) throw new Error(`Supabase: failed to read the original photo: ${error.message}`);
+    return data;
   }
 
   async getArchivedRecipes(): Promise<Recipe[]> {
@@ -167,16 +212,69 @@ export class SupabaseRecipeStore implements RecipeStore {
       .delete()
       .eq('slug', slug)
       .not('archived_at', 'is', null)
-      .select('slug');
-    return !error && data.length > 0;
+      .select(HERO_PATH_COLUMNS)
+      .overrideTypes<HeroColumns[], { merge: false }>();
+    if (error || data.length === 0) return false;
+    await this.removeFiles(unusedFiles(toPaths(data[0])));
+    return true;
   }
 
-  // Both database functions answer with the Recipe's Slug.
-  private async write(fn: string, args: object): Promise<SaveResult> {
+  // Never throws: a file left behind must not fail what has already been done.
+  private async removeFiles(files: PhotoFile[]): Promise<void> {
+    await Promise.allSettled(files.map(async ({ bucket, name }) => this.client.storage.from(bucket).remove([name])));
+  }
+
+  // Uploads the photo's files, then writes the Recipe naming them; removes them again if it was not written.
+  private async withPhoto(
+    photo: NewPhoto | CroppedPhoto | null | undefined,
+    write: (hero: HeroColumns) => Promise<WriteResult>,
+    currentOriginal?: string,
+  ): Promise<SaveResult> {
+    if (photo === undefined) return (await write({})).result;
+    // The crop is left out: a JSON null would be stored as one, not as SQL null.
+    if (photo === null) return (await write({ hero_path: null, hero_original_path: null })).result;
+
+    const { hero, files } = photoUpload(photo, currentOriginal);
+    // All settled before any removal, so none lands after it.
+    const uploads = await Promise.allSettled(
+      files.map(async ({ bucket, name, blob }) => {
+        const { error } = await this.client.storage
+          .from(bucket)
+          .upload(name, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+        if (error) throw error;
+      }),
+    );
+    if (uploads.some((upload) => upload.status === 'rejected')) {
+      await this.removeFiles(files);
+      return { ok: false };
+    }
+    const { result, refused } = await write({
+      hero_path: hero.path,
+      hero_original_path: hero.originalPath,
+      hero_crop: hero.crop,
+    });
+    if (refused) await this.removeFiles(files);
+    return result;
+  }
+
+  // Both database functions answer with the Recipe's Slug. `refused` means it was certainly not written:
+  // an error without a code is a lost answer, and the write may have happened.
+  private async write(fn: string, args: object): Promise<WriteResult> {
     const { data, error } = await this.client.rpc(fn, args);
-    return error ? { ok: false } : { ok: true, slug: data as string };
+    return error
+      ? { result: { ok: false }, refused: Boolean(error.code) }
+      : { result: { ok: true, slug: data as string }, refused: false };
   }
 }
+
+type WriteResult = { result: SaveResult; refused: boolean };
+
+const HERO_PATH_COLUMNS = 'hero_path,hero_original_path';
+
+type HeroColumns = Partial<Pick<RecipeRow, 'hero_path' | 'hero_original_path' | 'hero_crop'>>;
+
+const toPaths = ({ hero_path, hero_original_path }: HeroColumns): PhotoPaths | null =>
+  hero_path && hero_original_path ? { path: hero_path, originalPath: hero_original_path } : null;
 
 const toPayload = (recipe: NewRecipe) => ({
   title: recipe.title,

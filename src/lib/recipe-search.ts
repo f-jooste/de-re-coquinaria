@@ -1,4 +1,5 @@
 import Fuse, { type FuseResultMatch, type IFuseOptions } from 'fuse.js';
+import { plainText } from './recipe-links';
 import type { Recipe } from './recipe-source';
 
 export type MatchedField = 'title' | 'tags' | 'ingredients';
@@ -19,7 +20,7 @@ const FUSE_OPTIONS: IFuseOptions<Recipe> = {
   keys: [
     { name: 'title', weight: 3 },
     { name: 'tags', weight: 2, getFn: (recipe) => recipe.tags.map((tag) => tag.name) },
-    { name: 'ingredients', weight: 1 },
+    { name: 'ingredients', weight: 1, getFn: (recipe) => recipe.ingredients.map(plainText) },
   ],
   includeMatches: true,
   ignoreLocation: true,

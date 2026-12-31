@@ -35,6 +35,15 @@ describe('createRecipeSearchIndex', () => {
     expect(results[0].matchedField).toBe('ingredients');
   });
 
+  it('matches the words of a linked Ingredient, never the markup or Slug', () => {
+    const search = createRecipeSearchIndex([
+      makeRecipe({ slug: 'a', title: 'Chickpea Curry', ingredients: ['2 [flatbreads](quixotic-zebra)'] }),
+    ]);
+    expect(search('2 flatbreads')[0]?.matchedField).toBe('ingredients');
+    expect(search('quixotic zebra')).toEqual([]);
+    expect(search('](')).toEqual([]);
+  });
+
   it('forgives a one- or two-character typo in a title', () => {
     const search = createRecipeSearchIndex([makeRecipe({ slug: 'a', title: 'Chicken Tinga Tacos' })]);
     expect(search('Chiken Tinga Tacos')[0]?.recipe.slug).toBe('a');

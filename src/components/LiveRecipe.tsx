@@ -8,13 +8,15 @@ import { useLiveRecipe } from './use-live-recipe';
 
 interface Props {
   recipe: Recipe;
+  // The Slugs a Visitor could open when the page was built.
+  openable?: string[];
   store?: RecipeStore;
   navigate?: (url: string) => void;
 }
 
 // The Live View of a built Recipe page.
-export default function LiveRecipe({ recipe, store = getRecipeStore(), navigate }: Props) {
-  const live = useLiveRecipe(store, recipe.slug);
+export default function LiveRecipe({ recipe, openable: built, store = getRecipeStore(), navigate }: Props) {
+  const { live, openable = built } = useLiveRecipe(store, recipe.slug);
 
   if (live === null) {
     return (
@@ -26,5 +28,5 @@ export default function LiveRecipe({ recipe, store = getRecipeStore(), navigate 
 
   const shown = live ?? recipe;
 
-  return <RecipeView recipe={shown} actions={<RecipeActions recipe={shown} store={store} navigate={navigate} />} />;
+  return <RecipeView recipe={shown} openable={openable} actions={<RecipeActions recipe={shown} store={store} navigate={navigate} />} />;
 }
