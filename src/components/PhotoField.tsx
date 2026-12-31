@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { centreCrop, type CropRect } from '../lib/photo-crop';
+import { centreCrop, rotationOf, turnCrop, type CropRect } from '../lib/photo-crop';
 import { SMALL_PHOTO_WIDTH } from '../lib/photo-files';
 import { readPickedPhoto, renderCrop, type PhotoDecoder } from '../lib/hero-photo';
 import type { Recipe } from '../lib/recipe-source';
@@ -15,12 +15,15 @@ interface Framing {
   width: number;
   height: number;
   crop: CropRect;
+  // The crop as it was before the last run of turns. Each turn starts from it, so that four undo themselves.
+  turned?: { from: CropRect; quarters: number };
   // A newly picked photo has an original to store; an adjusted one has the crop it started from.
   original?: Blob;
   from?: CropRect;
 }
 
-const sameCrop = (a: CropRect, b: CropRect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+const sameCrop = (a: CropRect, b: CropRect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+  && rotationOf(a) === rotationOf(b);
 
 // The Hero Photo change made in a form: framed here, and nothing is stored until the Recipe is saved.
 export function usePickedPhoto(decode: PhotoDecoder) {
@@ -70,7 +73,19 @@ export function usePickedPhoto(decode: PhotoDecoder) {
   }
 
   const reframe = (change: (crop: CropRect) => CropRect) =>
-    setFraming((f) => f && { ...f, crop: change(f.crop) });
+    setFraming((f) => {
+      if (!f) return f;
+      const crop = change(f.crop);
+      return sameCrop(crop, f.crop) ? f : { ...f, crop, turned: undefined };
+    });
+
+  const rotate = () =>
+    setFraming((f) => {
+      if (!f) return f;
+      const from = f.turned?.from ?? f.crop;
+      const quarters = (f.turned?.quarters ?? 0) + 1;
+      return { ...f, turned: { from, quarters }, crop: turnCrop(f.width, f.height, from, quarters) };
+    });
 
   // Drops the picked file or adjusted crop, leaving the Recipe's own photo to be kept or removed.
   function reset(remove: boolean) {
@@ -89,7 +104,7 @@ export function usePickedPhoto(decode: PhotoDecoder) {
   }
 
   return {
-    framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, input, photoToSave,
+    framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, rotate, input, photoToSave,
     remove: () => reset(true),
     discard: () => reset(false),
   };
@@ -103,7 +118,7 @@ interface Props {
 }
 
 export default function PhotoField({ picked, recipe, loadOriginal }: Props) {
-  const { framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, input, remove, discard } = picked;
+  const { framing, preparing, unreadable, unloaded, removed, pick, adjust, reframe, rotate, input, remove, discard } = picked;
   const hero = recipe?.hero;
   const changed = framing !== undefined || removed || preparing || unreadable;
   const shown = framing?.shown;
@@ -122,7 +137,7 @@ export default function PhotoField({ picked, recipe, loadOriginal }: Props) {
   return (
     <div>
       <label className="label" htmlFor="photo">Photo</label>
-      <p className="hint">Drag and zoom to choose what shows. It is uploaded when you save.</p>
+      <p className="hint">Drag, zoom and rotate to choose what shows. It is uploaded when you save.</p>
       {hero && !framing && !removed && <PhotoTile recipe={recipe} width={SMALL_PHOTO_WIDTH} className="recipe-form-current" />}
       <input
         ref={input}
@@ -140,7 +155,7 @@ export default function PhotoField({ picked, recipe, loadOriginal }: Props) {
           Could not load the original photo, so the current photo is kept. Check your connection and try again.
         </p>
       )}
-      {framing && url && <CropFrame {...framing} src={url} onChange={reframe} />}
+      {framing && url && <CropFrame {...framing} src={url} onChange={reframe} onRotate={rotate} />}
       {removed && <p className="hint" role="status">The photo will be removed when you save.</p>}
       {hero && (
         <div className="recipe-form-tools">

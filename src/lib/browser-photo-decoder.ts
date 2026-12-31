@@ -1,5 +1,5 @@
 import type { PhotoDecoder } from './hero-photo';
-import { cropPixels } from './photo-crop';
+import { cropPixels, rotationOf, turnedSize } from './photo-crop';
 
 const QUALITY = 0.85;
 
@@ -20,7 +20,11 @@ export const decodePhotoInBrowser: PhotoDecoder = async (file) => {
       context.fillStyle = '#fff';
       context.fillRect(0, 0, dw, dh);
       context.imageSmoothingQuality = 'high';
-      context.drawImage(bitmap, sx, sy, sw, sh, 0, 0, dw, dh);
+      // Turned about the middle of the output, where a sideways photo is drawn with its sides swapped.
+      const drawn = turnedSize(dw, dh, rotationOf(crop));
+      context.translate(dw / 2, dh / 2);
+      context.rotate((rotationOf(crop) * Math.PI) / 180);
+      context.drawImage(bitmap, sx, sy, sw, sh, -drawn.width / 2, -drawn.height / 2, drawn.width, drawn.height);
       return new Promise<Blob>((resolve, reject) =>
         canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('no JPEG'))), 'image/jpeg', QUALITY),
       );

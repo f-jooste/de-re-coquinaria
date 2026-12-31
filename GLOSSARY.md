@@ -58,3 +58,9 @@ _Avoid_: Related recipe, sub-recipe
 **Live View**:
 A Recipe shown to an Admin as it currently stands, ahead of what Visitors see.
 _Avoid_: Preview
+
+### Feedback
+
+**Feedback**:
+A bug report or feature request an Admin sends from the site. It is public and carries no name.
+_Avoid_: Ticket, issue

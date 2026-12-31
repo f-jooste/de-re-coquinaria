@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Feedback } from '../feedback';
 import type { Recipe } from '../recipe-source';
 import type { EmailLink, NewPhoto, NewRecipe, RecipeStore } from '../recipe-store';
 
@@ -456,6 +457,30 @@ export function describeRecipeStoreSetPassword(
       expect(await store.isLoggedIn()).toBe(false);
       expect(await store.setPassword(link, NEW_PASSWORD)).toBe('saved');
       expect(await store.isLoggedIn()).toBe(true);
+    });
+  });
+}
+
+// Sending Feedback; every RecipeStore must share this. `setUp` gives a store that cannot reach GitHub.
+export function describeRecipeStoreFeedback(name: string, setUp: () => Promise<StoreUnderTest>) {
+  describe(`${name}: Feedback`, () => {
+    const feedback: Feedback = {
+      type: 'bug',
+      areas: ['Recipes', 'Other'],
+      title: 'Steps are cut off',
+      wanted: 'See every step.',
+      context: 'Cooking from my phone.',
+    };
+
+    it('answers false when logged out', async () => {
+      const { store } = await setUp();
+      expect(await store.sendFeedback(feedback)).toBe(false);
+    });
+
+    it('answers false when it could not be sent', async () => {
+      const { store, email, password } = await setUp();
+      await store.logIn(email, password);
+      expect(await store.sendFeedback(feedback)).toBe(false);
     });
   });
 }

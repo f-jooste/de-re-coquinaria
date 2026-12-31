@@ -224,3 +224,20 @@ describe('SupabaseRecipeStore: saving an adjusted crop when something fails', ()
     expect(await store.update('soup', recipe, recrop)).toEqual({ ok: true, slug: 'soup' });
   });
 });
+
+// Real sending would file a GitHub issue, so the database's answer is stubbed.
+describe('SupabaseRecipeStore: sending Feedback', () => {
+  const feedback = {
+    type: 'bug' as const, areas: ['Recipes' as const], title: 'Cut off', wanted: 'See it all.', context: 'On my phone.',
+  };
+  const answering = (error: { code: string } | null) =>
+    new SupabaseRecipeStore({ rpc: async () => ({ data: null, error }) } as unknown as SupabaseClient);
+
+  it.each([
+    ['accepted', null, true],
+    ['refused', { code: 'P0001' }, false],
+    ['lost', { code: '' }, false],
+  ])('answers whether it was sent when it is %s', async (_, error, sent) => {
+    expect(await answering(error).sendFeedback(feedback)).toBe(sent);
+  });
+});

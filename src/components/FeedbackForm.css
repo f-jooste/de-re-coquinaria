@@ -1,0 +1,9 @@
+.feedback-page { max-width: 640px; padding-top: 32px; padding-bottom: 64px; display: flex; flex-direction: column; gap: 24px }
+.feedback-form { display: flex; flex-direction: column; gap: 20px }
+.feedback-choices { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px }
+/* Keeps the hidden input inside its chip, so that focusing it does not scroll the page. */
+.feedback-choices .chip { position: relative }
+.feedback-form .btn { align-self: flex-start }
+.feedback-sent { display: flex; flex-direction: column; gap: 16px }
+.feedback-sent h2:focus { outline: none }
+.feedback-sent-actions { display: flex; flex-wrap: wrap; gap: 12px }

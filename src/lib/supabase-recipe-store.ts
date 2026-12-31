@@ -1,4 +1,5 @@
 import { isAuthRetryableFetchError, isAuthSessionMissingError, type SupabaseClient } from '@supabase/supabase-js';
+import type { Feedback } from './feedback';
 import { createLinkClient, supabase } from './supabase-client';
 import { sortNewestFirst } from './recipe-filtering';
 import { recipeSlug } from './recipe-slug';
@@ -217,6 +218,11 @@ export class SupabaseRecipeStore implements RecipeStore {
     if (error || data.length === 0) return false;
     await this.removeFiles(unusedFiles(toPaths(data[0])));
     return true;
+  }
+
+  async sendFeedback(feedback: Feedback): Promise<boolean> {
+    const { error } = await this.client.rpc('send_feedback', { feedback });
+    return !error;
   }
 
   // Never throws: a file left behind must not fail what has already been done.

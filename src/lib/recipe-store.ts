@@ -1,3 +1,4 @@
+import type { Feedback } from './feedback';
 import type { CropRect } from './photo-crop';
 import type { Recipe } from './recipe-source';
 
@@ -69,4 +70,6 @@ export interface RecipeStore {
   restore(slug: string): Promise<boolean>;
   // Only an Archived Recipe can be deleted. Its photo's files go with it.
   deleteForever(slug: string): Promise<boolean>;
+  // For a logged-in Admin: files Feedback as a GitHub issue. False if it was not sent, or its answer was lost.
+  sendFeedback(feedback: Feedback): Promise<boolean>;
 }
