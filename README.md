@@ -11,12 +11,13 @@ Status: Recipes live in Supabase and Admins write them in the browser.
 
 ## What's here
 
-A nightly build (03:00 SAST, also run on every push to `main`) reads every Published Recipe
-from Supabase and renders static pages: one per Recipe, plus the Category, Tag, home,
-all-Recipes and 404 pages. It deploys to GitHub Pages. Search runs client-side against a
-Fuse.js index built from the same data. Every internal link goes through the base-path helper
-(`src/lib/base-path.ts`); a lint script fails the build on a hardcoded internal path, because
-that's what keeps a later host move a config change instead of a rewrite.
+A nightly build (started by Supabase at 03:00 SAST, also run on every push to `main`) reads
+every Published Recipe from Supabase and renders static pages: one per Recipe, plus the
+Category, Tag, home, all-Recipes and 404 pages. It deploys to GitHub Pages. Search runs
+client-side against a Fuse.js index built from the same data. Every internal link goes through
+the base-path helper (`src/lib/base-path.ts`); a lint script fails the build on a hardcoded
+internal path, because that's what keeps a later host move a config change instead of a
+rewrite.
 
 The build reads through the `RecipeSource` interface (`src/lib/recipe-source.ts`). Everything an
 Admin does in the browser goes through `RecipeStore` (`src/lib/recipe-store.ts`).
@@ -46,8 +47,13 @@ the hosted project. Admin accounts are created in the Supabase dashboard. Email 
 `supabase/templates/` and are copied into the dashboard by hand, with sender name "De Re Coquinaria". Schema changes are in `supabase/migrations/` and must be applied to the
 hosted project by hand.
 
-The nightly build's reads keep the Supabase project unpaused. The run then commits
-`.keepalive/last-build.txt`, so GitHub does not disable the schedule for repo inactivity.
+GitHub's own 03:00 SAST schedule runs hours late, so it is only a backup
+([ADR 0006](docs/adr/0006-supabase-triggers-the-nightly-build.md)). A scheduled run builds and
+deploys only if no build of `main` started since 03:00 SAST has succeeded, or if it can't tell.
+
+Each build's reads keep the Supabase project unpaused. Every scheduled run, whether or not it
+builds, commits `.keepalive/last-build.txt`, so GitHub does not disable the schedule for repo
+inactivity.
 
 ## Development
 
@@ -67,6 +73,24 @@ The database tests need Docker:
 npx supabase start
 npm run test:rls
 ```
+
+## Nightly build trigger
+
+At 03:00 SAST Supabase (`pg_cron` and `pg_net`) starts the Build workflow on `main`. It then checks
+every 5 minutes until that night has a successful build, and triggers again if nothing is queued or
+running. It gives up after 3 failed builds. Why:
+[ADR 0006](docs/adr/0006-supabase-triggers-the-nightly-build.md).
+
+Setup, once, for the hosted project:
+
+1. In GitHub, create a fine-grained personal access token for this repository only, with the
+   Actions permission set to read and write, and no expiry. There are no alerts, so an expired
+   token would go unnoticed.
+2. In the Supabase SQL editor, store it in Vault under the name `github_actions_token`:
+   `select vault.create_secret('<token>', 'github_actions_token');`
+3. Apply `supabase/migrations/20261231000000_nightly_build_trigger.sql` to the project.
+
+A database without the token, such as a local or CI one, sends nothing.
 
 ## File structure
 
