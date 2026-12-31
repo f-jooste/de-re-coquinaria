@@ -88,7 +88,7 @@ Setup, once, for the hosted project:
    token would go unnoticed.
 2. In the Supabase SQL editor, store it in Vault under the name `github_actions_token`:
    `select vault.create_secret('<token>', 'github_actions_token');`
-3. Apply `supabase/migrations/20261231000000_nightly_build_trigger.sql` to the project.
+3. Apply `supabase/migrations/20261231000001_nightly_build_trigger.sql` to the project.
 
 A database without the token, such as a local or CI one, sends nothing.
 
