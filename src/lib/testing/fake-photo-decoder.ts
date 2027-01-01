@@ -8,7 +8,10 @@ export const fakePhotoDecoder: PhotoDecoder = async (file) => {
   return {
     width: 4000,
     height: 2000,
-    toJpeg: async (crop, width) => new Blob([`${content} at ${width} from x=${crop.x.toFixed(3)}`], { type: 'image/jpeg' }),
+    toJpeg: async (crop, width) => {
+      const turned = crop.rotation ? ` turned ${crop.rotation}` : '';
+      return new Blob([`${content} at ${width} from x=${crop.x.toFixed(3)}${turned}`], { type: 'image/jpeg' });
+    },
     close: () => {},
   };
 };

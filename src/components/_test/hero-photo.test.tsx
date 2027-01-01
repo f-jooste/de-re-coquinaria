@@ -280,6 +280,68 @@ describe('cropping a picked photo', () => {
   });
 });
 
+describe('rotating a picked photo', () => {
+  it('turns the whole photo and centres the crop again when it was not cropped', async () => {
+    const store = await adminStore();
+    const navigate = await renderAdd(store);
+    pick('dish');
+    const image = await preview();
+
+    click('Rotate');
+
+    expect(image.style.transform).toBe('rotate(90deg)');
+    expect(store.files.size).toBe(0);
+    click('Publish');
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    // Now 2000 by 4000, so the crop is full width and three eighths of the height.
+    expect(store.recipes[0].hero!.crop).toEqual({ x: 0, y: 0.3125, width: 1, height: 0.375, rotation: 90 });
+    expect(await stored(store)).toEqual([
+      'dish at 1200 from x=0.000 turned 90',
+      'dish at 400 from x=0.000 turned 90',
+      'dish at 2400 from x=0.000',
+    ]);
+  });
+
+  it('keeps the middle of a cropped photo, widening the frame', async () => {
+    const store = await adminStore();
+    const navigate = await renderAdd(store);
+    pick('dish');
+    await preview();
+    // The middle 1333 by 1000 of the photo.
+    fireEvent.change(zoomSlider(), { target: { value: '2' } });
+
+    click('Rotate');
+    click('Publish');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    // 1778 by 1333 of the turned photo's 2000 by 4000.
+    const { crop } = store.recipes[0].hero!;
+    expect(crop.rotation).toBe(90);
+    expect(crop.width).toBeCloseTo(8 / 9);
+    expect(crop.height).toBeCloseTo(1 / 3);
+    expect(crop.x + crop.width / 2).toBeCloseTo(0.5);
+    expect(crop.y + crop.height / 2).toBeCloseTo(0.5);
+  });
+
+  it('can still be dragged and zoomed once turned', async () => {
+    const store = await adminStore();
+    const navigate = await renderAdd(store);
+    pick('dish');
+    await preview();
+
+    click('Rotate');
+    fireEvent.change(zoomSlider(), { target: { value: '2' } });
+    pointer('pointerDown', 1, 200, 150);
+    pointer('pointerMove', 1, 240, 150);
+    click('Publish');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    const { crop } = store.recipes[0].hero!;
+    expect(crop).toMatchObject({ rotation: 90, width: 0.5, height: 0.1875 });
+    expect(crop.x).toBeCloseTo(0.2);
+  });
+});
+
 describe('editing a Recipe', () => {
   it('can add a photo to a Recipe that has none', async () => {
     const store = await adminStore();
@@ -483,6 +545,59 @@ describe('adjusting a crop', () => {
 
     await waitFor(() => expect(navigate).toHaveBeenCalled());
     expect(store.recipes[0]).toMatchObject({ hero: { path: before.hero!.path, crop: last } });
+  });
+
+  it('can be rotated, and opens turned the next time', async () => {
+    const { store, before, navigate } = await renderWithPhoto();
+    click('Adjust crop');
+    await opened();
+    click('Rotate');
+    expect(store.recipes[0]).toEqual(before);
+    click('Save');
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+
+    // The last crop's middle is a sixth in from the left, halfway down: now halfway across, a sixth down.
+    const { crop, originalPath } = store.recipes[0].hero!;
+    expect(originalPath).toBe(before.hero!.originalPath);
+    expect(crop.rotation).toBe(90);
+    expect(crop.x).toBeCloseTo(1 / 18);
+    expect(crop.y).toBeCloseTo(0);
+    expect(crop.width).toBeCloseTo(8 / 9);
+    expect(crop.height).toBeCloseTo(1 / 3);
+    expect(await stored(store)).toEqual(['dish', 'dish at 1200 from x=0.056 turned 90', 'dish at 400 from x=0.056 turned 90']);
+
+    cleanup();
+    await renderEdit(store);
+    click('Adjust crop');
+    expect((await opened()).style.transform).toBe('rotate(90deg)');
+  });
+
+  it('counts a rotation as a change even when the frame lands in the same place', async () => {
+    const store = await adminStore();
+    const photo = { large: new Blob(['old large']), small: new Blob(['old small']), original: new Blob(['dish']) };
+    await store.save(makeRecipe({ title: 'Soup' }), { ...photo, crop: { x: 1 / 6, y: 0, width: 2 / 3, height: 1 } });
+    const navigate = await renderEdit(store);
+    click('Adjust crop');
+    await opened();
+
+    click('Rotate');
+    click('Rotate');
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].hero!.crop.rotation).toBe(180);
+  });
+
+  it('is back where it was after four rotations', async () => {
+    const { store, before, navigate } = await renderWithPhoto();
+    click('Adjust crop');
+    await opened();
+
+    for (let taps = 0; taps < 4; taps++) click('Rotate');
+    click('Save');
+
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
+    expect(store.recipes[0].hero).toEqual(before.hero);
   });
 
   it('says so when the original cannot be loaded, keeps the photo, and can try again', async () => {
