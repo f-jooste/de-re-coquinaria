@@ -31,6 +31,14 @@ describe('send_feedback', () => {
     expect(error?.message).toContain('no GitHub token');
   });
 
+  it.each(['Recipes', 'Hero Photos', 'Search & browsing', 'Categories & Tags', 'Look and feel', 'Other'])(
+    'accepts the area "%s"',
+    async (area) => {
+      const { error } = await send(feedback({ areas: [area] }));
+      expect(error?.message).toContain('no GitHub token');
+    },
+  );
+
   it.each([
     ['nothing', null],
     ['an unknown type', feedback({ type: 'improvement' })],
@@ -38,6 +46,7 @@ describe('send_feedback', () => {
     ['no area', feedback({ areas: [] })],
     ['missing areas', feedback({ areas: undefined })],
     ['an unknown area', feedback({ areas: ['Recipes', 'Payments'] })],
+    ['the area "Log in"', feedback({ areas: ['Recipes', 'Log in'] })],
     ['areas that are not a list', feedback({ areas: 'Recipes' })],
     ['an area given twice', feedback({ areas: ['Recipes', 'Other', 'Recipes'] })],
     ['a title that is not text', feedback({ title: 5 })],

@@ -64,3 +64,7 @@ _Avoid_: Preview
 **Feedback**:
 A bug report or feature request an Admin sends from the site. It is public and carries no name.
 _Avoid_: Ticket, issue
+
+**Area**:
+A part of the site that a piece of Feedback is about. The set is curated and closed.
+_Avoid_: Tag

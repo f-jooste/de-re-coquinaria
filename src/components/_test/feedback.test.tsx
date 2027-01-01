@@ -73,7 +73,7 @@ describe('FeedbackForm', () => {
   it('offers every area', async () => {
     await renderForm(await adminStore());
     expect(screen.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)).toEqual([
-      'Recipes', 'Hero Photos', 'Search & browsing', 'Categories & Tags', 'Log in', 'Look and feel', 'Other',
+      'Recipes', 'Hero Photos', 'Search & browsing', 'Categories & Tags', 'Look and feel', 'Other',
     ]);
   });
 

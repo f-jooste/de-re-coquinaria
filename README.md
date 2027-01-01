@@ -107,8 +107,9 @@ Setup, once, for the hosted project:
 2. In the Supabase SQL editor, store it in Vault under the name `github_issues_token`:
    `select vault.create_secret('<token>', 'github_issues_token');` Keep it nowhere else.
 3. In GitHub, create the labels `feature request` and `feedback`. The other two already exist.
-4. Apply `supabase/migrations/20261231120000_send_feedback.sql` to the project. It also enables the
-   `http` extension.
+4. Apply `supabase/migrations/20261231120000_send_feedback.sql` to the project, then
+   `supabase/migrations/20270101000000_remove_log_in_area.sql`. The first also enables the `http`
+   extension.
 5. On the live site, log in and send one real piece of Feedback. Check that the issue arrives with its
    three labels: GitHub drops labels without an error if the token may not set them.
 
