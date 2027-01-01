@@ -26,6 +26,9 @@ export default function HeaderAuth({ store = getRecipeStore() }: Props) {
   if (loggedIn) {
     return (
       <>
+        <a className="btn btn-ghost" href={withBase('/feedback/')}>
+          Feedback
+        </a>
         <a className="btn btn-ghost" href={withBase('/archived/')}>
           Archived
         </a>

@@ -1,0 +1,11 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import FeedbackForm from '../../components/FeedbackForm';
+---
+
+<BaseLayout title="Feedback · De Re Coquinaria" addButton={false}>
+  <div class="wrap feedback-page">
+    <h1>Feedback</h1>
+    <FeedbackForm client:load />
+  </div>
+</BaseLayout>

@@ -1,7 +1,7 @@
 import { createClient, type SupportedStorage } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import { SupabaseRecipeStore } from '../../src/lib/supabase-recipe-store';
-import { describeRecipeStoreArchive, describeRecipeStorePhotos, describeRecipeStoreSave, describeRecipeStoreSession, describeRecipeStoreSetPassword } from '../../src/lib/testing/recipe-store-contract';
+import { describeRecipeStoreArchive, describeRecipeStoreFeedback, describeRecipeStorePhotos, describeRecipeStoreSave, describeRecipeStoreSession, describeRecipeStoreSetPassword } from '../../src/lib/testing/recipe-store-contract';
 import type { EmailLink } from '../../src/lib/recipe-store';
 import { anonClient, ANON_KEY, API_URL, serviceClient, testPassword } from './harness';
 
@@ -33,6 +33,8 @@ const setUp = async () => ({ store: storeOn(memoryStorage()), ...(await createAd
 describeRecipeStoreSession('SupabaseRecipeStore', setUp);
 describeRecipeStoreSave('SupabaseRecipeStore', setUp);
 describeRecipeStoreArchive('SupabaseRecipeStore', setUp);
+// The local database has no GitHub token in Vault, so nothing is ever sent.
+describeRecipeStoreFeedback('SupabaseRecipeStore', setUp);
 describeRecipeStorePhotos('SupabaseRecipeStore', async () => {
   const under = await setUp();
   return {

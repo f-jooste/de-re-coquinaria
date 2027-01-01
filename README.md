@@ -33,6 +33,8 @@ Admin does in the browser goes through `RecipeStore` (`src/lib/recipe-store.ts`)
 - Archive, restore and delete forever
 - Live View on the Recipe page and All recipes, including Drafts (labelled) and Recipes
   too new to have a built page
+- Send Feedback (`/feedback/`): a bug report or feature request, filed as a public GitHub issue without
+  a name
 
 Visitors see changes after the next build, as do the home, Category and Tag pages and search. Why:
 [ADR 0005](docs/adr/0005-live-view-over-rebuild-on-save.md).
@@ -92,6 +94,29 @@ Setup, once, for the hosted project:
 
 A database without the token, such as a local or CI one, sends nothing.
 
+## Feedback
+
+The `send_feedback` database function files Feedback as an issue on this repository, labelled `bug` or
+`feature request`, plus `needs-triage` and `feedback`. It uses the synchronous `http` extension, so
+that the Admin sees whether it was sent.
+
+Setup, once, for the hosted project:
+
+1. In GitHub, create a second fine-grained personal access token for this repository only, with the
+   Issues permission set to read and write, and no expiry. Leave the build token as it is.
+2. In the Supabase SQL editor, store it in Vault under the name `github_issues_token`:
+   `select vault.create_secret('<token>', 'github_issues_token');` Keep it nowhere else.
+3. In GitHub, create the labels `feature request` and `feedback`. The other two already exist.
+4. Apply `supabase/migrations/20261231120000_send_feedback.sql` to the project. It also enables the
+   `http` extension.
+5. On the live site, log in and send one real piece of Feedback. Check that the issue arrives with its
+   three labels: GitHub drops labels without an error if the token may not set them.
+
+To replace the token later, run
+`select vault.update_secret((select id from vault.secrets where name = 'github_issues_token'), '<token>');`
+
+A database without the token sends nothing, and the form says that sending failed.
+
 ## File structure
 
 ```
@@ -99,9 +124,9 @@ src/
 ├── components/     Astro and React components
 ├── data/recipes/   the original six Recipes as JSON, no longer read by the build
 ├── layouts/        BaseLayout
-├── lib/            RecipeSource, RecipeStore, routing, filtering, search, validation
+├── lib/            RecipeSource, RecipeStore, Feedback, routing, filtering, search, validation
 ├── pages/          /, /recipes, /recipes/[slug], /categories/[slug], /tags/[slug],
-│                   /login, /set-password, /add, /edit, /archived, 404
+│                   /login, /set-password, /add, /edit, /archived, /feedback, 404
 └── styles/         global.css
 
 supabase/           migrations, seed, local config, email texts

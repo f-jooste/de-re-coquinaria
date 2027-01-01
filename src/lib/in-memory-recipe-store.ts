@@ -1,3 +1,4 @@
+import type { Feedback } from './feedback';
 import { meetsPasswordRules } from './password-rules';
 import { ORIGINAL_BUCKET, photoUpload, unusedFiles, type PhotoPaths } from './photo-files';
 import { sortNewestFirst } from './recipe-filtering';
@@ -20,6 +21,9 @@ export class InMemoryRecipeStore implements RecipeStore {
   // Read by tests to see what ended up stored.
   readonly recipes: Recipe[] = [];
   readonly resetRequests: string[] = [];
+  readonly feedback: Feedback[] = [];
+  // False stands in for a database without a GitHub token.
+  canSendFeedback = true;
   // Photo files, keyed "bucket/name".
   readonly files = new Map<string, Blob>();
   private readonly tagNames = new Map<string, string>();
@@ -152,6 +156,12 @@ export class InMemoryRecipeStore implements RecipeStore {
     if (index < 0) return false;
     const [deleted] = this.recipes.splice(index, 1);
     this.removeFiles(deleted.hero);
+    return true;
+  }
+
+  async sendFeedback(feedback: Feedback): Promise<boolean> {
+    if (!this.loggedIn || !this.canSendFeedback) return false;
+    this.feedback.push(feedback);
     return true;
   }
 
