@@ -1,14 +1,15 @@
-import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react';
-import { MAX_ZOOM, panCrop, zoomCrop, zoomOf, type CropRect } from '../lib/photo-crop';
+import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { MAX_ZOOM, panCrop, turnedSize, zoomCrop, zoomOf, type CropRect } from '../lib/photo-crop';
 import './CropFrame.css';
 
 interface Props {
   src: string;
-  // The photo's own size.
+  // The photo's own size, unturned.
   width: number;
   height: number;
   crop: CropRect;
   onChange: (change: (crop: CropRect) => CropRect) => void;
+  onRotate: () => void;
 }
 
 const KEY_PAN = 0.05;
@@ -32,8 +33,24 @@ function grip(points: Point[]) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, spread: Math.hypot(a.x - b.x, a.y - b.y) };
 }
 
-// A fixed 4:3 window on a photo, which is dragged and zoomed beneath it.
-export default function CropFrame({ src, width, height, crop, onChange }: Props) {
+// Lays the photo out so that the crop fills the frame.
+function placement({ x, y, width, height, rotation = 0 }: CropRect): CSSProperties {
+  const box = { width: 100 / width, height: 100 / height, left: (-100 * x) / width, top: (-100 * y) / height };
+  // CSS turns an image about its middle after laying it out, so a sideways one is laid out with its sides swapped.
+  // Percentages are of the frame's sides, which are 4 to 3.
+  const laid = rotation % 180 === 0 ? box : { width: (box.height * 3) / 4, height: (box.width * 4) / 3 };
+  return {
+    width: `${laid.width}%`,
+    height: `${laid.height}%`,
+    left: `${box.left + (box.width - laid.width) / 2}%`,
+    top: `${box.top + (box.height - laid.height) / 2}%`,
+    transform: rotation ? `rotate(${rotation}deg)` : undefined,
+  };
+}
+
+// A fixed 4:3 window on a photo, which is dragged, zoomed and turned beneath it.
+export default function CropFrame({ src, crop, onChange, onRotate, ...photo }: Props) {
+  const { width, height } = turnedSize(photo.width, photo.height, crop.rotation);
   const frame = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
 
@@ -93,13 +110,7 @@ export default function CropFrame({ src, width, height, crop, onChange }: Props)
         aria-label="Crop: drag or use the arrow keys to move, pinch or press + and - to zoom"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}
         onKeyDown={key}>
-        <img src={src} alt="Preview of the cropped photo" draggable={false}
-          style={{
-            width: `${100 / crop.width}%`,
-            height: `${100 / crop.height}%`,
-            left: `${(-100 * crop.x) / crop.width}%`,
-            top: `${(-100 * crop.y) / crop.height}%`,
-          }} />
+        <img src={src} alt="Preview of the cropped photo" draggable={false} style={placement(crop)} />
       </div>
       <label className="crop-zoom">
         <span className="hint">Zoom</span>
@@ -109,6 +120,7 @@ export default function CropFrame({ src, width, height, crop, onChange }: Props)
             onChange((c) => zoomCrop(width, height, c, wanted / zoomOf(width, height, c)));
           }} />
       </label>
+      <button type="button" className="chip chip-lg" onClick={onRotate}>Rotate</button>
     </div>
   );
 }
