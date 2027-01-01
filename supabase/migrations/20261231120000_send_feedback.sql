@@ -14,9 +14,14 @@ begin
   -- A missing field makes its check null, which must count as a failure.
   if (
     feedback->>'type' in ('bug', 'feature request')
-    and jsonb_typeof(feedback->'areas') = 'array'
-    and feedback->'areas' <> '[]'
+    -- A case, as the list must not be read before it is known to be one.
+    and case when jsonb_typeof(feedback->'areas') = 'array' then (
+      select count(*) > 0 and count(*) = count(distinct area) from jsonb_array_elements(feedback->'areas') as area
+    ) end
     and feedback->'areas' <@ '["Recipes", "Hero Photos", "Search & browsing", "Categories & Tags", "Log in", "Look and feel", "Other"]'
+    and jsonb_typeof(feedback->'title') = 'string'
+    and jsonb_typeof(feedback->'wanted') = 'string'
+    and jsonb_typeof(feedback->'context') = 'string'
     and feedback->>'title' ~ '\S' and char_length(feedback->>'title') <= 256
     and feedback->>'wanted' ~ '\S' and char_length(feedback->>'wanted') <= 10000
     and feedback->>'context' ~ '\S' and char_length(feedback->>'context') <= 10000
@@ -31,7 +36,7 @@ begin
 
   -- The default of 1 second to connect is tight. The whole request still ends after 5 seconds, by default,
   -- which is within the 8 seconds Supabase allows a logged-in caller's statement.
-  perform extensions.http_set_curlopt('CURLOPT_CONNECTTIMEOUT_MS', '3000');
+  perform extensions.http_set_curlopt('CURLOPT_CONNECTTIMEOUT', '3');
 
   -- No connection, or no answer in time, raises an exception by itself.
   response := extensions.http((

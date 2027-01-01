@@ -28,7 +28,7 @@ Admin does in the browser goes through `RecipeStore` (`src/lib/recipe-store.ts`)
 - Request a password reset from the login page
 - Set a password from an invitation or reset email (`/set-password/`)
 - Add and edit Recipes, saved as Draft or Published
-- Add, replace and remove a Recipe's Hero Photo, cropped by dragging and zooming in the browser and
+- Add, replace and remove a Recipe's Hero Photo, cropped by dragging, zooming and rotating in the browser and
   re-cropped at any time from the kept original; deleting a Recipe forever deletes its photo files
 - Archive, restore and delete forever
 - Live View on the Recipe page and All recipes, including Drafts (labelled) and Recipes
@@ -115,7 +115,7 @@ Setup, once, for the hosted project:
 To replace the token later, run
 `select vault.update_secret((select id from vault.secrets where name = 'github_issues_token'), '<token>');`
 
-A database without the token sends nothing, and the form says that sending failed.
+A database without the token sends nothing, and the form says that it could not confirm sending.
 
 ## File structure
 

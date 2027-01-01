@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { centreCrop, turnCrop, type CropRect } from '../lib/photo-crop';
+import { centreCrop, rotationOf, turnCrop, type CropRect } from '../lib/photo-crop';
 import { SMALL_PHOTO_WIDTH } from '../lib/photo-files';
 import { readPickedPhoto, renderCrop, type PhotoDecoder } from '../lib/hero-photo';
 import type { Recipe } from '../lib/recipe-source';
@@ -23,7 +23,7 @@ interface Framing {
 }
 
 const sameCrop = (a: CropRect, b: CropRect) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
-  && (a.rotation ?? 0) === (b.rotation ?? 0);
+  && rotationOf(a) === rotationOf(b);
 
 // The Hero Photo change made in a form: framed here, and nothing is stored until the Recipe is saved.
 export function usePickedPhoto(decode: PhotoDecoder) {

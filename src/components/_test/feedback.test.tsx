@@ -112,7 +112,7 @@ describe('FeedbackForm', () => {
     const alert = await screen.findByRole('alert');
     expect([...alert.children].map((p) => p.textContent)).toEqual([
       'Choose Bug or Feature request.',
-      'Tick at least one area.',
+      'Pick at least one area.',
       'Add a title.',
       'Say what you want.',
       'Say when you would use it, or what happened.',
@@ -129,8 +129,36 @@ describe('FeedbackForm', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Search & browsing' }));
     send();
 
-    expect((await screen.findByRole('alert')).textContent).toBe('Tick at least one area.');
+    expect((await screen.findByRole('alert')).textContent).toBe('Pick at least one area.');
     expect(store.feedback).toEqual([]);
+  });
+
+  it('keeps text that is too long, and says which to shorten', async () => {
+    const store = await adminStore();
+    await renderForm(store);
+
+    fillIn();
+    type(TITLE, 'x'.repeat(257));
+    type(WANTED, 'y'.repeat(10001));
+    type(CONTEXT, 'z'.repeat(10001));
+    send();
+
+    const alert = await screen.findByRole('alert');
+    expect([...alert.children].map((p) => p.textContent)).toEqual([
+      'Shorten the title to 256 characters.',
+      'Shorten what you want to 10000 characters.',
+      'Shorten when you would use it, or what happened, to 10000 characters.',
+    ]);
+    expect(store.feedback).toEqual([]);
+    // A browser would cut a paste to a maxLength without saying so.
+    for (const label of [TITLE, WANTED, CONTEXT]) expect(field(label).hasAttribute('maxlength')).toBe(false);
+    expect(field(WANTED).value).toHaveLength(10001);
+
+    type(TITLE, 'x'.repeat(256));
+    type(WANTED, 'y'.repeat(10000));
+    type(CONTEXT, 'z'.repeat(10000));
+    send();
+    await screen.findByRole('heading', { name: 'Sent' });
   });
 
   it.each([
@@ -145,7 +173,11 @@ describe('FeedbackForm', () => {
     fillIn();
     send();
 
-    expect((await screen.findByRole('alert')).textContent).toContain('Could not send');
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not confirm that it was sent');
+    // It may have arrived all the same. The link must not take the Admin away from the text.
+    const all = screen.getByRole('link', { name: 'See all feedback' });
+    expect(all.getAttribute('href')).toMatch(/^https:\/\/github\.com\/.*feedback$/);
+    expect(all.getAttribute('target')).toBe('_blank');
     expect(field(WANTED).value).toBe('Photos that fill the screen.');
     expect(field(CONTEXT).value).toBe('Showing a Recipe to friends.');
 

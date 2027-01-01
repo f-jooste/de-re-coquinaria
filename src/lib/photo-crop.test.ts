@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centreCrop, cropPixels, fitWithin, FULL_FRAME, panCrop, turnCrop, zoomCrop, zoomOf, type CropRect } from './photo-crop';
+import { centreCrop, cropPixels, fitWithin, framePlacement, FULL_FRAME, panCrop, turnCrop, zoomCrop, zoomOf, type CropRect } from './photo-crop';
 
 describe('centreCrop', () => {
   it.each([
@@ -58,6 +58,18 @@ describe('panCrop', () => {
 
   it('stops at the edges, so the frame stays filled', () => {
     expectCrop(panCrop(crop, 9, -9), { x: 0, y: 0.5, width: 0.5, height: 0.5 });
+  });
+});
+
+describe('framePlacement', () => {
+  it.each([
+    ['an unturned crop', { x: 0.25, y: 0.5, width: 0.5, height: 0.25 }, { width: 200, height: 400, left: -50, top: -200 }],
+    // A 2:1 photo on its side, cropped across its middle. In a frame 4 by 3 it is laid out 8 by 4, from (-2, -0.5).
+    ['a sideways crop', { x: 0, y: 0.3125, width: 1, height: 0.375, rotation: 90 as const },
+      { width: 200, height: 400 / 3, left: -50, top: -50 / 3 }],
+  ])('fills the frame with %s', (_case, crop, expected) => {
+    const placed = framePlacement(crop);
+    for (const key of ['width', 'height', 'left', 'top'] as const) expect(placed[key]).toBeCloseTo(expected[key]);
   });
 });
 

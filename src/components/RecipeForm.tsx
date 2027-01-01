@@ -9,6 +9,7 @@ import type { CroppedPhoto, NewPhoto, NewRecipe, SaveResult } from '../lib/recip
 import LineTools from './LineTools';
 import PhotoField, { usePickedPhoto } from './PhotoField';
 import type { LoadRecipes } from './RecipeLinkPicker';
+import { textFieldBinder } from './text-field-binder';
 import './RecipeForm.css';
 
 export type FormCategory = Pick<CategoryDefinition, 'slug' | 'name'>;
@@ -37,7 +38,6 @@ interface Props {
   navigate?: (url: string) => void;
 }
 
-type TextField = Exclude<keyof RecipeFormFields, 'categories'>;
 // The multi-line ones, which have tools below them.
 type LineField = 'ingredients' | 'steps' | 'notes';
 
@@ -56,13 +56,7 @@ export default function RecipeForm({ categories, initial, actions, save, loadLin
   const busy = pending || picked.preparing;
   const [linking, setLinking] = useState<LineField | null>(null);
 
-  const bind = (name: TextField) => ({
-    id: name,
-    name,
-    className: 'input',
-    value: fields[name],
-    onChange: (event: { target: { value: string } }) => setFields((f) => ({ ...f, [name]: event.target.value })),
-  });
+  const bind = textFieldBinder(fields, setFields);
 
   function insert(field: HTMLTextAreaElement, text: string) {
     const value = insertAtCursor(field, text);

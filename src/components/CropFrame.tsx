@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
-import { MAX_ZOOM, panCrop, turnedSize, zoomCrop, zoomOf, type CropRect } from '../lib/photo-crop';
+import { framePlacement, MAX_ZOOM, panCrop, rotationOf, turnedSize, zoomCrop, zoomOf, type CropRect } from '../lib/photo-crop';
 import './CropFrame.css';
 
 interface Props {
@@ -34,23 +34,21 @@ function grip(points: Point[]) {
 }
 
 // Lays the photo out so that the crop fills the frame.
-function placement({ x, y, width, height, rotation = 0 }: CropRect): CSSProperties {
-  const box = { width: 100 / width, height: 100 / height, left: (-100 * x) / width, top: (-100 * y) / height };
-  // CSS turns an image about its middle after laying it out, so a sideways one is laid out with its sides swapped.
-  // Percentages are of the frame's sides, which are 4 to 3.
-  const laid = rotation % 180 === 0 ? box : { width: (box.height * 3) / 4, height: (box.width * 4) / 3 };
+function placement(crop: CropRect): CSSProperties {
+  const { width, height, left, top } = framePlacement(crop);
+  const rotation = rotationOf(crop);
   return {
-    width: `${laid.width}%`,
-    height: `${laid.height}%`,
-    left: `${box.left + (box.width - laid.width) / 2}%`,
-    top: `${box.top + (box.height - laid.height) / 2}%`,
+    width: `${width}%`,
+    height: `${height}%`,
+    left: `${left}%`,
+    top: `${top}%`,
     transform: rotation ? `rotate(${rotation}deg)` : undefined,
   };
 }
 
 // A fixed 4:3 window on a photo, which is dragged, zoomed and turned beneath it.
 export default function CropFrame({ src, crop, onChange, onRotate, ...photo }: Props) {
-  const { width, height } = turnedSize(photo.width, photo.height, crop.rotation);
+  const { width, height } = turnedSize(photo.width, photo.height, rotationOf(crop));
   const frame = useRef<HTMLDivElement>(null);
   const pointers = useRef(new Map<number, Point>());
 

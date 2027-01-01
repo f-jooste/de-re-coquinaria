@@ -6,7 +6,9 @@ export const FEEDBACK_AREAS = [
 export type FeedbackArea = (typeof FEEDBACK_AREAS)[number];
 
 // Also the GitHub labels.
-export type FeedbackType = 'bug' | 'feature request';
+export const FEEDBACK_TYPES = ['bug', 'feature request'] as const;
+
+export type FeedbackType = (typeof FEEDBACK_TYPES)[number];
 
 export interface Feedback {
   type: FeedbackType;
@@ -38,10 +40,13 @@ export function parseFeedback(fields: FeedbackFields): ParsedFeedback {
 
   const problems: string[] = [];
   if (!type) problems.push('Choose Bug or Feature request.');
-  if (areas.length === 0) problems.push('Tick at least one area.');
+  if (areas.length === 0) problems.push('Pick at least one area.');
   if (!title) problems.push('Add a title.');
+  if (title.length > MAX_TITLE) problems.push(`Shorten the title to ${MAX_TITLE} characters.`);
   if (!wanted) problems.push('Say what you want.');
+  if (wanted.length > MAX_TEXT) problems.push(`Shorten what you want to ${MAX_TEXT} characters.`);
   if (!context) problems.push('Say when you would use it, or what happened.');
+  if (context.length > MAX_TEXT) problems.push(`Shorten when you would use it, or what happened, to ${MAX_TEXT} characters.`);
 
   return type && problems.length === 0
     ? { ok: true, feedback: { type, areas, title, wanted, context } }

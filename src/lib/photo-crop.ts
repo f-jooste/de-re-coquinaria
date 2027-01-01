@@ -12,6 +12,8 @@ export interface CropRect {
   rotation?: Rotation;
 }
 
+export const rotationOf = (crop: CropRect): Rotation => crop.rotation ?? 0;
+
 export const FULL_FRAME: CropRect = { x: 0, y: 0, width: 1, height: 1 };
 
 const ASPECT = 4 / 3;
@@ -52,9 +54,26 @@ export function zoomCrop(width: number, height: number, crop: CropRect, factor: 
   });
 }
 
+const isSideways = (rotation: Rotation) => rotation % 180 !== 0;
+
 // The size of a photo once turned.
-export const turnedSize = (width: number, height: number, rotation: Rotation = 0) =>
-  rotation % 180 === 0 ? { width, height } : { width: height, height: width };
+export const turnedSize = (width: number, height: number, rotation: Rotation) =>
+  isSideways(rotation) ? { width: height, height: width } : { width, height };
+
+// Where to lay out the unturned photo so that, turned about its own middle, its crop fills a 4:3 frame.
+// All are percentages of the frame's width or height.
+export function framePlacement(crop: CropRect) {
+  const { x, y, width, height } = crop;
+  const box = { width: 100 / width, height: 100 / height, left: (-100 * x) / width, top: (-100 * y) / height };
+  // The sides swap, and with them which side of the frame each is a percentage of.
+  const laid = isSideways(rotationOf(crop)) ? { width: box.height / ASPECT, height: box.width * ASPECT } : box;
+  return {
+    width: laid.width,
+    height: laid.height,
+    left: box.left + (box.width - laid.width) / 2,
+    top: box.top + (box.height - laid.height) / 2,
+  };
+}
 
 // Where a rectangle of a photo lands after this many clockwise quarter turns of the photo.
 function turnRect(rect: CropRect, quarters: number) {
@@ -75,8 +94,8 @@ function isCentreCrop(width: number, height: number, crop: CropRect) {
 export function turnCrop(width: number, height: number, crop: CropRect, quarters: number): CropRect {
   const turns = quarters % 4;
   if (turns === 0) return crop;
-  const before = turnedSize(width, height, crop.rotation);
-  const rotation = (((crop.rotation ?? 0) + turns * 90) % 360) as Rotation;
+  const before = turnedSize(width, height, rotationOf(crop));
+  const rotation = ((rotationOf(crop) + turns * 90) % 360) as Rotation;
   const after = turnedSize(width, height, rotation);
   const widest = centreCrop(after.width, after.height);
   if (isCentreCrop(before.width, before.height, crop)) return { ...widest, rotation };
@@ -102,10 +121,10 @@ export function fitWithin(width: number, height: number, longSide: number) {
 
 // What to draw: the source area (s) of a photo of this size, unturned, and the output (d) it fills once turned, at `outputWidth`.
 export function cropPixels(width: number, height: number, crop: CropRect, outputWidth: number) {
-  const source = turnRect(crop, (4 - (crop.rotation ?? 0) / 90) % 4);
+  const source = turnRect(crop, (4 - rotationOf(crop) / 90) % 4);
   const sw = source.width * width;
   const sh = source.height * height;
-  const shown = turnedSize(sw, sh, crop.rotation);
+  const shown = turnedSize(sw, sh, rotationOf(crop));
   return {
     sx: source.x * width, sy: source.y * height, sw, sh,
     dw: outputWidth, dh: Math.max(1, Math.round((outputWidth * shown.height) / shown.width)),
