@@ -1,6 +1,6 @@
 // What an Admin sends from the Feedback page. The database function send_feedback checks the same values.
 export const FEEDBACK_AREAS = [
-  'Recipes', 'Hero Photos', 'Search & browsing', 'Categories & Tags', 'Log in', 'Look and feel', 'Other',
+  'Recipes', 'Hero Photos', 'Search & browsing', 'Categories & Tags', 'Look and feel', 'Other',
 ] as const;
 
 export type FeedbackArea = (typeof FEEDBACK_AREAS)[number];
