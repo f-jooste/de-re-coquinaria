@@ -3,7 +3,6 @@ import PhotoTile from './PhotoTile';
 import { SMALL_PHOTO_WIDTH } from '../lib/photo-files';
 import { withBase } from '../lib/base-path';
 import { recipeMetaLine } from '../lib/recipe-meta';
-import { categoryDisplayName } from '../lib/category-display-name';
 import type { Recipe } from '../lib/recipe-source';
 import './RecipeCard.css';
 
@@ -15,7 +14,7 @@ interface Props {
 
 export default function RecipeCard({ recipe, showCategories = false }: Props) {
   const meta = recipeMetaLine(recipe);
-  const categoryNames = showCategories ? recipe.categories.map(categoryDisplayName).join(' · ') : null;
+  const categoryNames = showCategories ? recipe.categories.map((category) => category.name).join(' · ') : null;
 
   return (
     <a className="card" href={withBase(`/recipes/${recipe.slug}/`)}>

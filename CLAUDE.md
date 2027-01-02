@@ -11,3 +11,7 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Migrations
+
+Before writing or applying a migration, read `docs/agents/migrations.md`. Never change the hosted database without the maintainer's explicit OK for that change.

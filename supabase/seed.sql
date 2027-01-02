@@ -3,6 +3,7 @@
 -- src/data/recipes/*.json carried (newest-first ordering depends on them, and after this
 -- milestone nothing else in the repository remembers what they were).
 
+-- Sauces is not here: its migration adds it, and has already run.
 insert into categories (slug, name, sort_order, tile_bg) values
   ('drinks',           'Drinks',          0, '#D3E3E6'),
   ('breakfast',        'Breakfast',       1, '#F5E2AE'),

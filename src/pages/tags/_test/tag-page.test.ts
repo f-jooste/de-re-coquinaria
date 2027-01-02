@@ -71,6 +71,6 @@ describe('Tag page', () => {
 
   it('shows both Categories on a card for a Recipe belonging to two', async () => {
     const html = await renderTag([makeRecipe({ slug: 'a', categories: ['dinner', 'lunch'], tags: ['mexican'] })], 'mexican');
-    expect(html).toContain('Dinner · Lunch');
+    expect(html).toContain('Lunch · Dinner');
   });
 });

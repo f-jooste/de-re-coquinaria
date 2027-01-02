@@ -6,6 +6,12 @@ export interface TagWithName {
   name: string;
 }
 
+// A Category as a Recipe carries it.
+export interface CategoryWithName {
+  slug: string;
+  name: string;
+}
+
 // A Recipe's Hero Photo, as stored.
 export interface HeroPhoto {
   // The cropped photo's path without its size suffix.
@@ -29,7 +35,8 @@ export interface Recipe {
   archivedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  categories: string[];
+  // In curated order; none is the main one.
+  categories: CategoryWithName[];
   tags: TagWithName[];
 }
 

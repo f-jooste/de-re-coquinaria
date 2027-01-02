@@ -3,7 +3,7 @@ import { tagDisplayName } from './tags';
 import type { Recipe } from './recipe-source';
 
 export const RECIPE_COLUMNS =
-  'slug,title,ingredients,steps,prep_minutes,cook_minutes,servings,notes,hero_path,hero_original_path,hero_crop,status,archived_at,created_at,updated_at,recipe_categories(category_slug),recipe_tags(tags(slug,name))';
+  'slug,title,ingredients,steps,prep_minutes,cook_minutes,servings,notes,hero_path,hero_original_path,hero_crop,status,archived_at,created_at,updated_at,recipe_categories(categories(slug,name,sort_order)),recipe_tags(tags(slug,name))';
 
 export interface RecipeRow {
   slug: string;
@@ -21,7 +21,7 @@ export interface RecipeRow {
   archived_at: string | null;
   created_at: string;
   updated_at: string;
-  recipe_categories: Array<{ category_slug: string }>;
+  recipe_categories: Array<{ categories: { slug: string; name: string; sort_order: number } }>;
   recipe_tags: Array<{ tags: { slug: string; name: string | null } | null }>;
 }
 
@@ -45,7 +45,10 @@ export function toRecipe(row: RecipeRow): Recipe {
     archivedAt: row.archived_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-    categories: row.recipe_categories.map((join) => join.category_slug),
+    categories: row.recipe_categories
+      .map((join) => join.categories)
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map(({ slug, name }) => ({ slug, name })),
     tags: row.recipe_tags
       .filter((join): join is { tags: { slug: string; name: string | null } } => join.tags !== null)
       .map((join) => ({ slug: join.tags.slug, name: join.tags.name ?? tagDisplayName(join.tags.slug) })),

@@ -7,6 +7,7 @@ import type { Recipe, TagWithName } from './recipe-source';
 import type {
   CroppedPhoto, EmailLink, LogInResult, NewPhoto, NewRecipe, RecipeStore, RequestPasswordResetResult, SaveResult, SetPasswordResult,
 } from './recipe-store';
+import { findCategories } from './testing/recipe-fixture';
 
 export interface AdminAccount {
   email: string;
@@ -99,7 +100,8 @@ export class InMemoryRecipeStore implements RecipeStore {
   }
 
   async save(recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult> {
-    if (!this.loggedIn) return { ok: false };
+    const categories = findCategories(recipe.categories);
+    if (!this.loggedIn || !categories?.length) return { ok: false };
 
     const base = recipeSlug(recipe.title);
     let slug = base;
@@ -109,19 +111,20 @@ export class InMemoryRecipeStore implements RecipeStore {
 
     const now = new Date().toISOString();
     const hero = photo ? this.storePhoto(photo) : null;
-    this.recipes.push({ ...recipe, hero, tags, slug, archivedAt: null, createdAt: now, updatedAt: now });
+    this.recipes.push({ ...recipe, hero, categories, tags, slug, archivedAt: null, createdAt: now, updatedAt: now });
     return { ok: true, slug };
   }
 
   async update(slug: string, recipe: NewRecipe, photo?: NewPhoto | CroppedPhoto | null): Promise<SaveResult> {
     const index = this.recipes.findIndex((r) => r.slug === slug);
-    if (!this.loggedIn || index < 0) return { ok: false };
+    const categories = findCategories(recipe.categories);
+    if (!this.loggedIn || index < 0 || !categories?.length) return { ok: false };
     const old = this.recipes[index];
     if (photo && !('original' in photo) && !old.hero) return { ok: false };
 
     const tags = this.keepTagNames(recipe.tags);
     const hero = photo ? this.storePhoto(photo, old.hero?.originalPath) : photo === null ? null : old.hero;
-    this.recipes[index] = { ...old, ...recipe, hero, tags, updatedAt: new Date().toISOString() };
+    this.recipes[index] = { ...old, ...recipe, hero, categories, tags, updatedAt: new Date().toISOString() };
     this.removeFiles(old.hero, hero);
     return { ok: true, slug };
   }

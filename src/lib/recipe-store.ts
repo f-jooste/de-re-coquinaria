@@ -17,9 +17,12 @@ export type SetPasswordResult = 'saved' | 'invalid-link' | 'weak-password' | 'sa
 // What an Admin supplies; the store assigns the Slug and timestamps.
 export type NewRecipe = Pick<
   Recipe,
-  | 'title' | 'ingredients' | 'steps' | 'categories' | 'tags'
+  | 'title' | 'ingredients' | 'steps' | 'tags'
   | 'prepMinutes' | 'cookMinutes' | 'servings' | 'notes' | 'status'
->;
+> & {
+  // Slugs, in any order.
+  categories: string[];
+};
 
 // A 4:3 crop ready to store, JPEG at both sizes, and where it sits in the original.
 export interface CroppedPhoto {
@@ -53,10 +56,11 @@ export interface RecipeStore {
   // For a logged-in Admin: every Recipe not Archived, Drafts included, newest first. Throws if they cannot be read.
   getAllRecipes(): Promise<Recipe[]>;
   // Creates the Recipe with its Categories and Tags, all or nothing. An existing Tag keeps its name.
-  // A failed save stores no Recipe, and removes the photo's files where it can.
+  // Fails with an unknown Category or none. A failed save stores no Recipe, and removes the photo's files where it can.
   // Files a Recipe stops naming are deleted once it is written; failing to delete them fails nothing.
   save(recipe: NewRecipe, photo?: NewPhoto): Promise<SaveResult>;
   // Replaces every field of the Recipe at this Slug, all or nothing; the Slug never changes.
+  // Fails with an unknown Category or none.
   // A photo replaces the one it has, null removes it, and without either it is kept.
   // A crop without an original adjusts the photo it has, and fails if it has none.
   update(slug: string, recipe: NewRecipe, photo?: NewPhoto | CroppedPhoto | null): Promise<SaveResult>;

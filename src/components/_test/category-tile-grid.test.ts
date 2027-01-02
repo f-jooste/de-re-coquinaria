@@ -15,9 +15,9 @@ async function renderGrid(overridesList: Parameters<typeof makeRecipe>[0][]) {
 }
 
 describe('CategoryTileGrid', () => {
-  it('renders all six Categories in the canonical order', async () => {
+  it('renders all seven Categories in the canonical order', async () => {
     const html = await renderGrid([]);
-    const names = ['Drinks', 'Breakfast', 'Lunch', 'Dinner', 'Desserts', 'Snacks'];
+    const names = ['Drinks', 'Breakfast', 'Lunch', 'Dinner', 'Desserts', 'Snacks', 'Sauces'];
     const positions = names.map((name) => html.indexOf(name));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
