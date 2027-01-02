@@ -3,7 +3,6 @@ import { createContainer } from '../../../lib/testing/astro-container';
 import CategoryPage from '../[slug].astro';
 import { makeRecipe, makeCategories } from '../../../lib/testing/recipe-fixture';
 import { InMemoryRecipeSource } from '../../../lib/in-memory-recipe-source';
-import { filterRecipesByTag } from '../../../lib/tag-filter';
 
 // Renders the page against a second, in-memory RecipeSource — the one test seam this milestone
 // establishes — never against a JSON file.
@@ -19,6 +18,9 @@ async function renderCategory(overridesList: Parameters<typeof makeRecipe>[0][],
   const html = await container.renderToString(CategoryPage, { props: { category, recipes } });
   return html;
 }
+
+// From the cards themselves: the island's props also hold every title.
+const cardTitles = (html: string) => [...html.matchAll(/class="card-title">([^<]*)</g)].map(([, title]) => title);
 
 describe('Category page', () => {
   it('renders a breadcrumb back to home and the Category name', async () => {
@@ -40,15 +42,14 @@ describe('Category page', () => {
       { slug: 'older', title: 'Older dish', createdAt: '2026-01-01T00:00:00.000Z', categories: ['dinner'] },
       { slug: 'newer', title: 'Newer dish', createdAt: '2026-02-01T00:00:00.000Z', categories: ['dinner'] },
     ]);
-    expect(html.indexOf('Newer dish')).toBeGreaterThanOrEqual(0);
-    expect(html.indexOf('Newer dish')).toBeLessThan(html.indexOf('Older dish'));
+    expect(cardTitles(html)).toEqual(['Newer dish', 'Older dish']);
   });
 
   it('shows a Recipe that belongs to two Categories', async () => {
     const html = await renderCategory([
       { slug: 'both', title: 'Shared dish', categories: ['dinner', 'lunch'] },
     ]);
-    expect(html).toContain('Shared dish');
+    expect(cardTitles(html)).toEqual(['Shared dish']);
   });
 
   it('renders a calm empty state, not a bare page, when the Category holds no Recipes', async () => {
@@ -63,45 +64,18 @@ describe('Category page', () => {
     expect(html).toMatch(/<a class="card" href="[^"]*\/recipes\/chicken-tinga-tacos\/"/);
   });
 
-  it('shows a Tag filter chip for every distinct Tag its Recipes carry, plus an All chip active by default', async () => {
+  it('has every Recipe and Tag button in the built page, with All selected', async () => {
     const html = await renderCategory([
-      { slug: 'a', categories: ['dinner'], tags: ['mexican', 'weeknight'] },
-      { slug: 'b', categories: ['dinner'], tags: ['mexican'] },
+      { slug: 'a', title: 'Tacos', categories: ['dinner'], tags: ['mexican', 'weeknight'] },
+      { slug: 'b', title: 'Bread', categories: ['dinner'], tags: [] },
     ]);
-    expect(html).toMatch(/data-tag-value=""[^>]*aria-pressed="true"[^>]*>All</);
-    expect(html).toMatch(/data-tag-value="mexican"[^>]*>Mexican</);
-    expect(html).toMatch(/data-tag-value="weeknight"[^>]*>Weeknight</);
+    expect(cardTitles(html)).toEqual(['Tacos', 'Bread']);
+    const buttons = [...html.matchAll(/<button[^>]*aria-pressed="(\w+)"[^>]*>([^<]*)</g)].map(([, pressed, name]) => [name, pressed]);
+    expect(buttons).toEqual([['All', 'true'], ['Mexican', 'false'], ['Weeknight', 'false']]);
   });
 
-  it('collapses differently-cased Tags into one filter chip', async () => {
-    const html = await renderCategory([
-      { slug: 'a', categories: ['dinner'], tags: ['Mexican'] },
-      { slug: 'b', categories: ['dinner'], tags: ['mexican'] },
-    ]);
-    expect(html.match(/data-tag-value="mexican"/g)).toHaveLength(1);
-  });
-
-  it("tags each Recipe card with its canonical Tag Slugs, for the client-side filter to key on", async () => {
-    const html = await renderCategory([{ slug: 'a', categories: ['dinner'], tags: ['Mexican', 'weeknight'] }]);
-    expect(html).toMatch(/data-tags="mexican weeknight"/);
-  });
-
-  it('shows no Tag filter group when its Recipes carry no Tags', async () => {
-    const html = await renderCategory([{ slug: 'a', categories: ['dinner'], tags: [] }]);
-    expect(html).not.toMatch(/data-tag-filter/);
-  });
-
-  it("gives each card the same canonical Tag Slugs filterRecipesByTag selects on, so the client-side filter narrows to exactly what that tested rule would", async () => {
-    const overrides = [
-      { slug: 'a', categories: ['dinner'], tags: ['Mexican'] },
-      { slug: 'b', categories: ['dinner'], tags: ['weeknight'] },
-    ];
-    const html = await renderCategory(overrides);
-    const recipes = overrides.map((o) => makeRecipe(o));
-    const selected = new Set(filterRecipesByTag(recipes, 'mexican').map((r) => r.slug));
-    for (const recipe of recipes) {
-      const card = html.match(new RegExp(`<a class="card" href="[^"]*/recipes/${recipe.slug}/"[^>]*>`))?.[0] ?? '';
-      expect(card.includes('data-tags="mexican"')).toBe(selected.has(recipe.slug));
-    }
+  it('wakes the Tag filter in the browser', async () => {
+    const html = await renderCategory([{ slug: 'a', categories: ['dinner'], tags: ['mexican'] }]);
+    expect(html).toMatch(/<astro-island[^>]*component-url="[^"]*TagFilter[^"]*"[^>]*client="load"/);
   });
 });
