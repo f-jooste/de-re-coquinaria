@@ -101,6 +101,51 @@ describe('Archived list', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('does not list a restored Recipe again when a read from before it lands last', async () => {
+    const store = await makeStore();
+    render(<ArchivedRecipes store={store} />);
+    await settle();
+
+    const before = await store.getArchivedRecipes();
+    let land!: () => void;
+    vi.spyOn(store, 'getArchivedRecipes').mockReturnValueOnce(
+      new Promise((resolve) => {
+        land = () => resolve(before);
+      }),
+    );
+    fireEvent(window, Object.assign(new Event('pageshow'), { persisted: true }));
+    await click('Restore');
+    expect(link('Lemon posset')).toBeNull();
+
+    land();
+    await settle();
+    expect(link('Lemon posset')).toBeNull();
+  });
+
+  it('drops a list that lands after log out, and does not show it at the next log in', async () => {
+    const store = await makeStore();
+    const before = await store.getArchivedRecipes();
+    let land!: () => void;
+    vi.spyOn(store, 'getArchivedRecipes')
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          land = () => resolve(before);
+        }),
+      )
+      .mockReturnValueOnce(new Promise(() => {}));
+    render(<ArchivedRecipes store={store} />);
+    await settle();
+
+    await act(() => store.logOut());
+    land();
+    await settle();
+    await act(() => store.logIn(account.email, account.password));
+    await settle();
+
+    expect(link('Log in')).toBeNull();
+    expect(link('Lemon posset')).toBeNull();
+  });
+
   it('asks a Visitor to log in, without reading the store', async () => {
     const store = await makeStore({ admin: false });
     const read = vi.spyOn(store, 'getArchivedRecipes');

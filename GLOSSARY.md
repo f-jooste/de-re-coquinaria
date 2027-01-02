@@ -56,7 +56,7 @@ A mention of another Recipe within an ingredient, step or note that leads the re
 _Avoid_: Related recipe, sub-recipe
 
 **Live View**:
-A Recipe shown to an Admin as it currently stands, ahead of what Visitors see.
+A Recipe, or the list of all Recipes, shown to an Admin as it currently stands, ahead of what Visitors see.
 _Avoid_: Preview
 
 ### Feedback

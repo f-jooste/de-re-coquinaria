@@ -27,6 +27,7 @@ const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
 describe('LiveRecipe, on a built Recipe page', () => {
   it('shows an Admin the current Recipe, and the built one again after log out', async () => {
     const store = await makeStore();
+    document.title = 'Miso salmon · De Re Coquinaria';
     render(<LiveRecipe recipe={built} store={store} />);
 
     await screen.findByRole('heading', { level: 1, name: 'Miso trout' });
@@ -36,6 +37,7 @@ describe('LiveRecipe, on a built Recipe page', () => {
     await act(() => store.logOut());
     expect(heading()).toBe('Miso salmon');
     expect(screen.queryByText('Draft')).toBeNull();
+    expect(document.title).toBe('Miso salmon · De Re Coquinaria');
   });
 
   it('shows an Admin the stored Category names, in the breadcrumb and on the chips', async () => {
