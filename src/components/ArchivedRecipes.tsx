@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { withBase } from '../lib/base-path';
 import type { Recipe } from '../lib/recipe-source';
 import type { RecipeStore } from '../lib/recipe-store';
 import { getRecipeStore } from '../lib/recipe-store-instance';
 import DraftBadge from './DraftBadge';
-import { useLoggedIn } from './use-logged-in';
+import { useAdminRead } from './use-admin-read';
 import './ArchivedRecipes.css';
 
 interface Props {
@@ -12,43 +12,17 @@ interface Props {
   confirm?: (message: string) => boolean;
 }
 
+const readArchived = (store: RecipeStore) => store.getArchivedRecipes();
+
 const askBrowser = (message: string) => window.confirm(message);
 
 // The Archived list, for Admins only: restore a Recipe or delete it forever.
 export default function ArchivedRecipes({ store = getRecipeStore(), confirm = askBrowser }: Props) {
-  const loggedIn = useLoggedIn(store);
-  const [recipes, setRecipes] = useState<Recipe[] | null>(null);
+  const { loggedIn, value: recipes, failed: loadFailed, readAgain } = useAdminRead(store, readArchived);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
 
-  const read = useCallback(
-    () =>
-      store.getArchivedRecipes().then(
-        (current) => {
-          setRecipes(current);
-          setLoadFailed(false);
-        },
-        () => setLoadFailed(true),
-      ),
-    [store],
-  );
-
-  useEffect(() => {
-    if (!loggedIn) return;
-    // Back can restore this page as it was left, from before a change.
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) void read();
-    };
-    void read();
-    window.addEventListener('pageshow', onPageShow);
-    return () => {
-      window.removeEventListener('pageshow', onPageShow);
-      setRecipes(null);
-      setError(null);
-      setLoadFailed(false);
-    };
-  }, [loggedIn, read]);
+  useEffect(() => () => setError(null), [loggedIn]);
 
   if (loggedIn === null) return null;
   if (!loggedIn) {
@@ -63,7 +37,7 @@ export default function ArchivedRecipes({ store = getRecipeStore(), confirm = as
     setBusy(true);
     setError(null);
     if (!(await action)) setError(failure);
-    await read();
+    await readAgain();
     setBusy(false);
   }
 

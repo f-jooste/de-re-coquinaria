@@ -1,50 +1,28 @@
-import { useEffect, useState } from 'react';
-import type { Recipe } from '../lib/recipe-source';
+import { useEffect, useMemo } from 'react';
 import type { RecipeStore } from '../lib/recipe-store';
-import { useLoggedIn } from './use-logged-in';
+import { useAdminRead } from './use-admin-read';
+
+async function readOpenable(store: RecipeStore) {
+  const lists = await Promise.all([store.getAllRecipes(), store.getArchivedRecipes()]);
+  return lists.flat().map((recipe) => recipe.slug);
+}
 
 // For an Admin: the Recipe at a Slug as it stands now (null once known not to exist), and the
 // Slugs that exist to link to, Drafts and Archived included.
 // Each is undefined to show what was built: a Visitor, still loading, or a failed read.
 export function useLiveRecipe(store: RecipeStore, slug: string | null) {
-  const loggedIn = useLoggedIn(store);
-  const [live, setLive] = useState<Recipe | null | undefined>(undefined);
-  const [openable, setOpenable] = useState<string[] | undefined>(undefined);
+  const readRecipe = useMemo(() => (slug === null ? null : (from: RecipeStore) => from.getRecipeBySlug(slug)), [slug]);
+  const { value: live } = useAdminRead(store, readRecipe);
+  const { value: openable } = useAdminRead(store, slug === null ? null : readOpenable);
 
   useEffect(() => {
-    if (!loggedIn || slug === null) return;
-    let active = true;
+    if (live === undefined) return;
     const builtTitle = document.title;
-    const read = () => {
-      Promise.all([store.getAllRecipes(), store.getArchivedRecipes()]).then(
-        (lists) => {
-          if (active) setOpenable(lists.flat().map((recipe) => recipe.slug));
-        },
-        () => {},
-      );
-      return store.getRecipeBySlug(slug).then(
-        (recipe) => {
-          if (!active) return;
-          setLive(recipe);
-          document.title = `${recipe ? recipe.title : 'Page not found'} · De Re Coquinaria`;
-        },
-        () => {},
-      );
-    };
-    // Back can restore this page as it was left, from before a save.
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) void read();
-    };
-    void read();
-    window.addEventListener('pageshow', onPageShow);
+    document.title = `${live ? live.title : 'Page not found'} · De Re Coquinaria`;
     return () => {
-      active = false;
-      window.removeEventListener('pageshow', onPageShow);
       document.title = builtTitle;
-      setLive(undefined);
-      setOpenable(undefined);
     };
-  }, [store, loggedIn, slug]);
+  }, [live]);
 
   return { live, openable };
 }
