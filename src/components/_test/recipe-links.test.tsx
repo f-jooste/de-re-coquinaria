@@ -100,6 +100,15 @@ describe('Recipe Links in Live View', () => {
     expect(links()).toEqual([link('a', 'published')]);
   });
 
+  it('still links to Drafts and Archived Recipes when the Recipe itself cannot be read, without a message', async () => {
+    const store = await makeStore();
+    store.getRecipeBySlug = async () => Promise.reject(new Error('offline'));
+    render(<LiveRecipe recipe={linking} openable={['published']} store={store} />);
+
+    await waitFor(() => expect(links()).toEqual(all));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('links an Admin the same way on a Recipe the build has not produced', async () => {
     render(
       <LiveNotFound store={await makeStore()} pathname={withBase('/recipes/tacos/')}>
