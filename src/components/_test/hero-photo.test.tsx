@@ -377,7 +377,7 @@ describe('changing a Recipe\'s Hero Photo', () => {
   async function renderWithPhoto() {
     const store = await adminStore();
     store.recipes.push(makeRecipe({ slug: 'soup', title: 'Soup' }));
-    await store.update('soup', store.recipes[0], {
+    await store.update('soup', { ...store.recipes[0], categories: ['dinner'] }, {
       large: new Blob(['old large']), small: new Blob(['old small']), original: new Blob(['old original']),
       crop: { x: 0, y: 0, width: 1, height: 1 },
     });
@@ -491,7 +491,7 @@ describe('adjusting a crop', () => {
   async function renderWithPhoto() {
     const store = await adminStore();
     const jpeg = (text: string) => new Blob([text], { type: 'image/jpeg' });
-    await store.save(makeRecipe({ title: 'Soup' }), { large: jpeg('old large'), small: jpeg('old small'), original: jpeg('dish'), crop: last });
+    await store.save({ ...makeRecipe({ title: 'Soup' }), categories: ['dinner'] }, { large: jpeg('old large'), small: jpeg('old small'), original: jpeg('dish'), crop: last });
     const before = { ...store.recipes[0] };
     const navigate = await renderEdit(store);
     return { store, before, navigate };
@@ -575,7 +575,7 @@ describe('adjusting a crop', () => {
   it('counts a rotation as a change even when the frame lands in the same place', async () => {
     const store = await adminStore();
     const photo = { large: new Blob(['old large']), small: new Blob(['old small']), original: new Blob(['dish']) };
-    await store.save(makeRecipe({ title: 'Soup' }), { ...photo, crop: { x: 1 / 6, y: 0, width: 2 / 3, height: 1 } });
+    await store.save({ ...makeRecipe({ title: 'Soup' }), categories: ['dinner'] }, { ...photo, crop: { x: 1 / 6, y: 0, width: 2 / 3, height: 1 } });
     const navigate = await renderEdit(store);
     click('Adjust crop');
     await opened();

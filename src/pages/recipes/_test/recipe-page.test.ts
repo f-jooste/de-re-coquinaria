@@ -44,6 +44,17 @@ describe('Recipe page', () => {
     expect(html).toContain('Chicken');
   });
 
+  it('shows stored Category names on the chips, and the first in curated order in the breadcrumb', async () => {
+    const { html } = await renderRecipe({ title: 'Dip', categories: ['snacks-and-sides', 'lunch'] });
+    const [, breadcrumb] = html.match(/<nav aria-label="Breadcrumb"[^>]*>(.*?)<\/nav>/)!;
+    expect(breadcrumb).toMatch(/Home<\/a> \/ <a href="[^"]*\/categories\/lunch\/">Lunch<\/a> \/ Dip$/);
+    const chips = [...html.matchAll(/<a class="chip chip-lg" href="[^"]*(\/categories\/[^"]*)">([^<]*)<\/a>/g)];
+    expect(chips.map(([, href, name]) => [href, name])).toEqual([
+      ['/categories/lunch/', 'Lunch'],
+      ['/categories/snacks-and-sides/', 'Snacks &amp; sides'],
+    ]);
+  });
+
   it('links a Tag chip to its canonical lowercase Tag Slug and shows its display name', async () => {
     const { html } = await renderRecipe({ tags: ['Make-Ahead'] });
     expect(html).toMatch(/<a class="chip chip-lg" href="[^"]*\/tags\/make-ahead\/"[^>]*>Make Ahead<\/a>/);

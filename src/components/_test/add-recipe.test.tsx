@@ -93,7 +93,7 @@ describe('AddRecipeForm', () => {
         status: 'published',
         ingredients: ['600 ml cream', '150 g sugar'],
         steps: ['Boil.', 'Chill.'],
-        categories: ['desserts'],
+        categories: [{ slug: 'desserts', name: 'Desserts' }],
         tags: [{ slug: 'make-ahead', name: 'Make Ahead' }, { slug: 'citrus', name: 'citrus' }],
         servings: 4,
         prepMinutes: null,

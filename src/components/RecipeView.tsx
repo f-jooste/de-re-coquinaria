@@ -3,7 +3,6 @@ import ArchivedBadge from './ArchivedBadge';
 import DraftBadge from './DraftBadge';
 import PhotoTile from './PhotoTile';
 import { LARGE_PHOTO_WIDTH } from '../lib/photo-files';
-import { categoryDisplayName } from '../lib/category-display-name';
 import { withBase } from '../lib/base-path';
 import { parseRecipeLinks, plainText } from '../lib/recipe-links';
 import { parseRecipeLines, parseStepLines } from '../lib/recipe-lines';
@@ -22,7 +21,7 @@ interface Props {
 
 // The Recipe page body, from whatever Recipe it is handed: the static build and the browser share it.
 export default function RecipeView({ recipe, openable = [], actions }: Props) {
-  const breadcrumbCategorySlug = recipe.categories[0];
+  const breadcrumbCategory = recipe.categories[0];
   const ingredientLines = parseRecipeLines(recipe.ingredients);
   const stepLines = parseStepLines(recipe.steps);
   const ingredientKeys = tickKeys('ingredient', recipe.ingredients);
@@ -53,10 +52,10 @@ export default function RecipeView({ recipe, openable = [], actions }: Props) {
           <div className="recipe-header">
             <nav aria-label="Breadcrumb" className="hint">
               <a href={withBase('/')}>Home</a>
-              {breadcrumbCategorySlug && (
+              {breadcrumbCategory && (
                 <>
                   {' / '}
-                  <a href={withBase(`/categories/${breadcrumbCategorySlug}/`)}>{categoryDisplayName(breadcrumbCategorySlug)}</a>
+                  <a href={withBase(`/categories/${breadcrumbCategory.slug}/`)}>{breadcrumbCategory.name}</a>
                 </>
               )}
               {' / '}{recipe.title}
@@ -82,8 +81,8 @@ export default function RecipeView({ recipe, openable = [], actions }: Props) {
 
             <div className="recipe-taxonomy">
               <span className="hint recipe-taxonomy-label">Category</span>
-              {recipe.categories.map((slug) => (
-                <a key={slug} className="chip chip-lg" href={withBase(`/categories/${slug}/`)}>{categoryDisplayName(slug)}</a>
+              {recipe.categories.map(({ slug, name }) => (
+                <a key={slug} className="chip chip-lg" href={withBase(`/categories/${slug}/`)}>{name}</a>
               ))}
               {recipe.tags.length > 0 && (
                 <>

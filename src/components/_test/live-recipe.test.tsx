@@ -38,6 +38,12 @@ describe('LiveRecipe, on a built Recipe page', () => {
     expect(screen.queryByText('Draft')).toBeNull();
   });
 
+  it('shows an Admin the stored Category names, in the breadcrumb and on the chips', async () => {
+    const store = await makeStore({ recipes: [makeRecipe({ ...current, categories: ['snacks-and-sides'] })] });
+    render(<LiveRecipe recipe={built} store={store} />);
+    expect(await screen.findAllByRole('link', { name: 'Snacks & sides' })).toHaveLength(2);
+  });
+
   it('reads again when Back restores the page', async () => {
     const store = await makeStore();
     render(<LiveRecipe recipe={built} store={store} />);

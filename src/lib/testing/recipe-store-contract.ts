@@ -79,7 +79,9 @@ export function describeRecipeStoreSave(name: string, setUp: () => Promise<Store
       const draft: NewRecipe = { ...recipe(`Stew ${run}`), status: 'draft', tags: [{ slug: `t-${run}`, name: `T ${run}` }] };
       await store.save(draft);
 
-      expect(await store.getRecipeBySlug(`stew-${run}`)).toMatchObject({ ...draft, slug: `stew-${run}` });
+      expect(await store.getRecipeBySlug(`stew-${run}`)).toMatchObject({
+        ...draft, categories: [{ slug: 'dinner', name: 'Dinner' }], slug: `stew-${run}`,
+      });
       expect(await store.getRecipeBySlug(`no-such-${run}`)).toBeNull();
     });
 
@@ -120,8 +122,49 @@ export function describeRecipeStoreSave(name: string, setUp: () => Promise<Store
       };
       expect(await store.update(`pie-${run}`, changed)).toEqual({ ok: true, slug: `pie-${run}` });
 
-      expect(await store.getRecipeBySlug(`pie-${run}`)).toMatchObject({ ...changed, tags: [tag], slug: `pie-${run}` });
+      expect(await store.getRecipeBySlug(`pie-${run}`)).toMatchObject({
+        ...changed, categories: [{ slug: 'lunch', name: 'Lunch' }], tags: [tag], slug: `pie-${run}`,
+      });
       expect(await store.getRecipeBySlug(`tart-${run}`)).toBeNull();
+    });
+
+    it('gives Categories their stored names, in curated order whatever order they were picked in', async () => {
+      const { store, email, password } = await setUp();
+      await store.logIn(email, password);
+      const run = crypto.randomUUID().slice(0, 8);
+      const slug = `dip-${run}`;
+      const categories = async () => (await store.getRecipeBySlug(slug))?.categories;
+
+      await store.save({ ...recipe(`Dip ${run}`), categories: ['snacks-and-sides', 'dinner', 'lunch'] });
+      const saved = [
+        { slug: 'lunch', name: 'Lunch' },
+        { slug: 'dinner', name: 'Dinner' },
+        { slug: 'snacks-and-sides', name: 'Snacks & sides' },
+      ];
+      expect(await categories()).toEqual(saved);
+      expect((await store.getAllRecipes()).find((r) => r.slug === slug)?.categories).toEqual(saved);
+
+      await store.update(slug, { ...recipe(`Dip ${run}`), categories: ['snacks-and-sides', 'drinks'] });
+      expect(await categories()).toEqual([
+        { slug: 'drinks', name: 'Drinks' },
+        { slug: 'snacks-and-sides', name: 'Snacks & sides' },
+      ]);
+    });
+
+    it.each([
+      ['an unknown Category', ['dinner', 'no-such']],
+      ['no Category', []],
+    ])('refuses to save or update with %s, changing nothing', async (_, categories) => {
+      const { store, email, password } = await setUp();
+      await store.logIn(email, password);
+      const run = crypto.randomUUID().slice(0, 8);
+      await store.save(recipe(`Roll ${run}`));
+      const before = await store.getRecipeBySlug(`roll-${run}`);
+
+      expect(await store.save({ ...recipe(`Wrap ${run}`), categories })).toEqual({ ok: false });
+      expect(await store.getRecipeBySlug(`wrap-${run}`)).toBeNull();
+      expect(await store.update(`roll-${run}`, { ...recipe(`Roll ${run}`), notes: 'n', categories })).toEqual({ ok: false });
+      expect(await store.getRecipeBySlug(`roll-${run}`)).toEqual(before);
     });
 
     it('refuses to update a Recipe that does not exist, or when logged out', async () => {
