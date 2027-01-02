@@ -14,11 +14,10 @@ interface Props {
 
 export default function RecipeCard({ recipe, showCategories = false }: Props) {
   const meta = recipeMetaLine(recipe);
-  const tagSlugs = recipe.tags.map((tag) => tag.slug).join(' ');
   const categoryNames = showCategories ? recipe.categories.map((category) => category.name).join(' · ') : null;
 
   return (
-    <a className="card" href={withBase(`/recipes/${recipe.slug}/`)} data-tags={tagSlugs}>
+    <a className="card" href={withBase(`/recipes/${recipe.slug}/`)}>
       <PhotoTile recipe={recipe} width={SMALL_PHOTO_WIDTH} className="card-photo" />
       <div className="card-body">
         <div className="card-title">{recipe.title}</div>
