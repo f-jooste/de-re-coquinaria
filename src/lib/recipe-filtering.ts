@@ -19,6 +19,6 @@ export function categoriesWithCounts(
 ): CategoryWithCount[] {
   return categories.map((category) => ({
     ...category,
-    count: visibleRecipes.filter((recipe) => recipe.categories.includes(category.slug)).length,
+    count: visibleRecipes.filter((recipe) => recipe.categories.some(({ slug }) => slug === category.slug)).length,
   }));
 }

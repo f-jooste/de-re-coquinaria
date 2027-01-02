@@ -18,7 +18,7 @@ export abstract class RecipeSourceBase implements RecipeSource {
   }
 
   getRecipesByCategory(categorySlug: string): Recipe[] {
-    return sortNewestFirst(this.visible.filter((recipe) => recipe.categories.includes(categorySlug)));
+    return sortNewestFirst(this.visible.filter((recipe) => recipe.categories.some(({ slug }) => slug === categorySlug)));
   }
 
   // Canonicalised, unlike getRecipesByCategory: Categories are a closed set already validated

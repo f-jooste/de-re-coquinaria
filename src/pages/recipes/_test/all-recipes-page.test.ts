@@ -64,6 +64,11 @@ describe('All-recipes page', () => {
     expect(html).toContain('Lunch');
   });
 
+  it('shows stored Category names on a card', async () => {
+    const html = await renderAllRecipes([{ slug: 'a', categories: ['snacks-and-sides'] }]);
+    expect(html).toContain('<div class="hint">Snacks &amp; sides</div>');
+  });
+
   it('shows the small Hero Photo on a card', async () => {
     const html = await renderAllRecipes([
       { hero: { path: 'abc', originalPath: 'def.jpg', crop: { x: 0, y: 0, width: 1, height: 1 } } },

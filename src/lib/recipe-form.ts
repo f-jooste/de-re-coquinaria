@@ -35,7 +35,7 @@ export function toRecipeForm(recipe: Recipe): RecipeFormFields {
     title: recipe.title,
     ingredients: recipe.ingredients.join('\n'),
     steps: recipe.steps.join('\n'),
-    categories: recipe.categories,
+    categories: recipe.categories.map((category) => category.slug),
     tags: recipe.tags.map((tag) => tag.name).join(', '),
     prepMinutes: number(recipe.prepMinutes),
     cookMinutes: number(recipe.cookMinutes),
