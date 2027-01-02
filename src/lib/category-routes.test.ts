@@ -4,7 +4,7 @@ import { InMemoryRecipeSource } from './in-memory-recipe-source';
 import { makeRecipe } from './testing/recipe-fixture';
 
 describe('buildCategoryRoutes', () => {
-  it('produces a route for all six Categories, including ones with no Recipes', () => {
+  it('produces a route for all seven Categories, including ones with no Recipes', () => {
     const routes = buildCategoryRoutes(new InMemoryRecipeSource([]));
     expect(routes.map((route) => route.params.slug)).toEqual([
       'drinks',
@@ -13,6 +13,7 @@ describe('buildCategoryRoutes', () => {
       'dinner',
       'desserts',
       'snacks-and-sides',
+      'sauces',
     ]);
     expect(routes.every((route) => route.props.recipes.length === 0)).toBe(true);
     expect(routes.every((route) => route.props.category.count === 0)).toBe(true);

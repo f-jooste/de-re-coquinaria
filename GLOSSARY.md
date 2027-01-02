@@ -31,7 +31,7 @@ A Recipe withdrawn from view that an Admin can restore.
 _Avoid_: Deleted
 
 **Category**:
-An occasion a Recipe is for, such as Dinner or Drinks. The set is curated and closed.
+An occasion or kind of dish a Recipe is filed under, such as Dinner or Sauces. The set is curated and closed.
 
 **Tag**:
 A freeform label used to discover Recipes across Categories.

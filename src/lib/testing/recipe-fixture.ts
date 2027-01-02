@@ -1,7 +1,7 @@
 import type { Recipe, CategoryDefinition, TagWithName } from '../recipe-source';
 import { tagSlug, tagDisplayName } from '../tags';
 
-// The canonical six Categories, inlined here because this fixture is the only place left that
+// The canonical seven Categories, inlined here because this fixture is the only place left that
 // needs the closed set written down: production code gets it from the database (ADR 0004).
 const CANONICAL_CATEGORIES: readonly CategoryDefinition[] = [
   { slug: 'drinks', name: 'Drinks', order: 0, tileBg: '#D3E3E6' },
@@ -10,6 +10,7 @@ const CANONICAL_CATEGORIES: readonly CategoryDefinition[] = [
   { slug: 'dinner', name: 'Dinner', order: 3, tileBg: '#F3D3C3' },
   { slug: 'desserts', name: 'Desserts', order: 4, tileBg: '#EFD6DF' },
   { slug: 'snacks-and-sides', name: 'Snacks & sides', order: 5, tileBg: '#E3DAEE' },
+  { slug: 'sauces', name: 'Sauces', order: 6, tileBg: '#E8D9C5' },
 ];
 
 // Overrides accept bare Tag strings (as most tests still write them) alongside the TagWithName[]
@@ -41,7 +42,7 @@ export function makeRecipe(overrides: RecipeOverrides = {}): Recipe {
   };
 }
 
-// The canonical six Categories for tests, or a given set when one not of six is needed.
+// The canonical seven Categories for tests, or a given set when another is needed.
 export function makeCategories(categories: readonly CategoryDefinition[] = CANONICAL_CATEGORIES): CategoryDefinition[] {
   return [...categories];
 }
