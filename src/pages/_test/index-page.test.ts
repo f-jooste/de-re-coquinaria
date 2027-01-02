@@ -20,9 +20,10 @@ async function renderHome(overridesList: Parameters<typeof makeRecipe>[0][]) {
 }
 
 describe('Home page', () => {
-  it('shows all six Category tiles in the canonical order', async () => {
+  it('shows all seven Category tiles in the canonical order', async () => {
     const html = await renderHome([]);
-    const names = ['Drinks', 'Breakfast', 'Lunch', 'Dinner', 'Desserts', 'Snacks'];
+    expect(html).toContain('Browse by category');
+    const names = ['Drinks', 'Breakfast', 'Lunch', 'Dinner', 'Desserts', 'Snacks', 'Sauces'];
     const positions = names.map((name) => html.indexOf(name));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));

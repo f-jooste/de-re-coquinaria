@@ -5,7 +5,7 @@ export interface CategoryRoute {
   props: { category: CategoryWithCount; recipes: Recipe[] };
 }
 
-// Builds all six Category pages from any RecipeSource — the set is closed, so an empty Category still gets a route.
+// Builds all seven Category pages from any RecipeSource — the set is closed, so an empty Category still gets a route.
 export function buildCategoryRoutes(source: RecipeSource): CategoryRoute[] {
   return source.getCategoriesWithCounts().map((category) => ({
     params: { slug: category.slug },

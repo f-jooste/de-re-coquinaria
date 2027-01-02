@@ -52,7 +52,7 @@ describe('InMemoryRecipeSource', () => {
     expect(source.getRecipesByTag('MEXICAN').map((r) => r.slug)).toEqual(['tagged']);
   });
 
-  it('returns all six Categories with counts, including a zero count', () => {
+  it('returns all seven Categories with counts, including a zero count', () => {
     const dinnerRecipe = makeRecipe({ slug: 'dinner-only', categories: ['dinner'] });
     const source = new InMemoryRecipeSource([dinnerRecipe], makeCategories());
     const counts = source.getCategoriesWithCounts();
@@ -63,6 +63,7 @@ describe('InMemoryRecipeSource', () => {
       'dinner',
       'desserts',
       'snacks-and-sides',
+      'sauces',
     ]);
     expect(counts.find((c) => c.slug === 'dinner')?.count).toBe(1);
     expect(counts.find((c) => c.slug === 'drinks')?.count).toBe(0);
