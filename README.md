@@ -46,8 +46,7 @@ Not built yet: switching on invitation emails on the live site (#14).
 The URL and publishable key are committed in `src/lib/supabase-client.ts`; row-level security is
 what protects the data. Every account is an Admin, so signups must stay disabled on
 the hosted project. Admin accounts are created in the Supabase dashboard. Email texts are in
-`supabase/templates/` and are copied into the dashboard by hand, with sender name "De Re Coquinaria". Schema changes are in `supabase/migrations/` and must be applied to the
-hosted project by hand.
+`supabase/templates/` and are copied into the dashboard by hand, with sender name "De Re Coquinaria". Schema changes are in `supabase/migrations/`; see [Migrations](#migrations).
 
 GitHub's own 03:00 SAST schedule runs hours late, so it is only a backup
 ([ADR 0006](docs/adr/0006-supabase-triggers-the-nightly-build.md)). A scheduled run builds and
@@ -76,6 +75,31 @@ npx supabase start
 npm run test:rls
 ```
 
+`test:rls` first applies pending migrations to the local database, keeping its data. If one fails, the
+tests do not run. If it reports migrations not found in the local directory, another branch's migration
+was applied: switch to that branch, or discard the local data with `npm run db:reset`.
+
+## Migrations
+
+Migrations reach the hosted project with `supabase db push`, started by a person and never from CI. Why:
+[ADR 0008](docs/adr/0008-a-person-pushes-migrations.md). It applies every pending migration in the
+checked-out branch.
+
+Once per clone, run `npx supabase login` and `npx supabase link`. Then, for each change:
+
+1. `npm run test:rls` applies the migration locally and runs the database tests.
+2. `npx supabase db push --linked --dry-run` lists what would be applied. Stop if it lists anything unexpected.
+3. `npx supabase db push --linked` applies it.
+
+When to push depends on the migration:
+
+- One that adds something the new site needs goes in before the merge.
+- One that removes something the live site still sends waits until the new site is live.
+
+SQL run by hand in the dashboard is not recorded, so `db push` would run it again. Check that the hosted
+project really has the change, then record it by the number that starts its file name:
+`npx supabase migration repair --linked --status applied <number>`.
+
 ## Nightly build trigger
 
 At 03:00 SAST Supabase (`pg_cron` and `pg_net`) starts the Build workflow on `main`. It then checks
@@ -90,7 +114,7 @@ Setup, once, for the hosted project:
    token would go unnoticed.
 2. In the Supabase SQL editor, store it in Vault under the name `github_actions_token`:
    `select vault.create_secret('<token>', 'github_actions_token');`
-3. Apply `supabase/migrations/20261231000001_nightly_build_trigger.sql` to the project.
+3. Push any pending [migrations](#migrations).
 
 A database without the token, such as a local or CI one, sends nothing.
 
@@ -107,9 +131,7 @@ Setup, once, for the hosted project:
 2. In the Supabase SQL editor, store it in Vault under the name `github_issues_token`:
    `select vault.create_secret('<token>', 'github_issues_token');` Keep it nowhere else.
 3. In GitHub, create the labels `feature request` and `feedback`. The other two already exist.
-4. Apply `supabase/migrations/20261231120000_send_feedback.sql` to the project, then
-   `supabase/migrations/20270101000000_remove_log_in_area.sql`. The first also enables the `http`
-   extension.
+4. Push any pending [migrations](#migrations).
 5. On the live site, log in and send one real piece of Feedback. Check that the issue arrives with its
    three labels: GitHub drops labels without an error if the token may not set them.
 
